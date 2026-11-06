@@ -50,7 +50,8 @@ jobs:
           install -m 700 -d "$HOME/.ssh"
           printf '%s\n' "$VDS_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
           chmod 600 "$HOME/.ssh/id_ed25519"
-          ssh-keyscan -t ed25519 -H 185.246.113.202 > "$HOME/.ssh/known_hosts" 2>/dev/null
+          ssh-keyscan -T 10 -t ed25519 185.246.113.202 > "$HOME/.ssh/known_hosts"
+          ssh-keygen -lf "$HOME/.ssh/known_hosts"
           ssh-keygen -lf "$HOME/.ssh/known_hosts" | grep -F 'SHA256:OBEb/6S5XuNtiQVn6sNhJrXMKE7CJkc0dCqUKhvRCNY'
 
       - name: Deploy application code
