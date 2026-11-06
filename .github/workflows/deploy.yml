@@ -1,0 +1,68 @@
+name: Deploy to Saga VDS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-video-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build website assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Check deployment key
+        id: deploy-config
+        env:
+          VDS_DEPLOY_KEY: ${{ secrets.VDS_DEPLOY_KEY }}
+        run: |
+          if [ -z "$VDS_DEPLOY_KEY" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Deployment is not enabled yet. Add the VDS_DEPLOY_KEY repository secret after server setup." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure SSH
+        if: steps.deploy-config.outputs.enabled == 'true'
+        env:
+          VDS_DEPLOY_KEY: ${{ secrets.VDS_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VDS_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          ssh-keyscan -t ed25519 -H 185.246.113.202 > "$HOME/.ssh/known_hosts" 2>/dev/null
+          ssh-keygen -lf "$HOME/.ssh/known_hosts" | grep -F 'SHA256:OBEb/6S5XuNtiQVn6sNhJrXMKE7CJkc0dCqUKhvRCNY'
+
+      - name: Deploy application code
+        if: steps.deploy-config.outputs.enabled == 'true'
+        run: |
+          rsync -az --delete \
+            --exclude='.git/' \
+            --exclude='node_modules/' \
+            --exclude='/public/images/' \
+            --exclude='/public/model-offline-placeholder.webp' \
+            --exclude='/seed.json' \
+            --exclude='/data/' \
+            ./ freevideo-deploy@185.246.113.202:/opt/free-video/
+          ssh -i "$HOME/.ssh/id_ed25519" freevideo-deploy@185.246.113.202 \
+            'cd /opt/free-video && npm ci --omit=dev && sudo -n /usr/bin/systemctl restart free-video'
