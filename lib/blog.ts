@@ -16,7 +16,7 @@ export const blogPosts: BlogPost[] = [
   "title": "Online Chat Privacy: A Practical Checklist",
   "excerpt": "Check what your profile reveals, review camera and microphone access, and protect personal details before starting an online conversation.",
   "image": "/blog-assets/privacy.webp",
-  "imageAlt": "A padlock inside a shield illustrating private online conversations",
+  "imageAlt": "A smartphone on a warm desk displaying a glowing shield and lock",
   "sections": [
     {
       "heading": "Start with what other people can see",
@@ -56,7 +56,7 @@ export const blogPosts: BlogPost[] = [
   "title": "How to Start a Respectful Online Conversation",
   "excerpt": "Write a clear first message, respect response times and boundaries, and recognize when to pause or leave an online conversation.",
   "image": "/blog-assets/conversation.webp",
-  "imageAlt": "Two message bubbles on a phone illustrating a simple first conversation",
+  "imageAlt": "A smartphone showing a simple conversation beside a notebook and tea",
   "sections": [
     {
       "heading": "Send one clear, low-pressure introduction",
@@ -96,7 +96,7 @@ export const blogPosts: BlogPost[] = [
   "title": "How to Protect Your Messaging Accounts",
   "excerpt": "Use unique passwords, enable extra sign-in protection, review connected devices and prepare recovery options for your messaging accounts.",
   "image": "/blog-assets/account-security.webp",
-  "imageAlt": "A golden padlock and shield beside a mobile phone representing account security",
+  "imageAlt": "A messaging phone beside a key and a shield symbol",
   "sections": [
     {
       "heading": "Use a different password for every account",
@@ -132,8 +132,8 @@ export const blogPosts: BlogPost[] = [
 },
   {
     slug: 'whatsapp-par-pehli-guftagu',
-    image: '/images/blog/first-chat.webp',
-    imageAlt: 'موبائل فون پر دو پیغامات کے ذریعے گفتگو کی عکاسی',
+    image: '/blog-assets/conversation.webp',
+    imageAlt: 'چائے کے کپ اور نوٹ بک کے ساتھ پیغامات دکھاتا موبائل فون',
     title: 'واٹس ایپ پر پہلی گفتگو کیسے شروع کریں؟',
     excerpt: 'ایک سادہ، واضح اور باادب پیغام سے بات شروع کریں اور دوسرے شخص کے وقت اور حدود کا خیال رکھیں۔',
     sections: [
@@ -143,8 +143,8 @@ export const blogPosts: BlogPost[] = [
   },
   {
     slug: 'online-chat-privacy-pakistan',
-    image: '/images/blog/chat-privacy.webp',
-    imageAlt: 'تالے اور حفاظتی شیلڈ کے ساتھ آن لائن رازداری کی عکاسی',
+    image: '/blog-assets/privacy.webp',
+    imageAlt: 'موبائل فون پر تالا اور حفاظتی ڈھال',
     title: 'آن لائن گفتگو میں اپنی پرائیویسی کیسے محفوظ رکھیں؟',
     excerpt: 'پاکستان میں آن لائن رابطے کے دوران ذاتی معلومات اور اکاؤنٹس کی حفاظت کے لیے چند آسان عادتیں۔',
     sections: [
@@ -155,8 +155,8 @@ export const blogPosts: BlogPost[] = [
   },
   {
     slug: 'profile-card-se-raabta',
-    image: '/images/blog/profile-contact.webp',
-    imageAlt: 'پروفائل کارڈ پر پیغام اور بیرونی رابطے کے بٹنوں کی عکاسی',
+    image: '/blog-assets/profile-contact.webp',
+    imageAlt: 'پروفائل کارڈ دکھاتا موبائل فون',
     title: 'پروفائل کارڈ سے رابطہ کرنے سے پہلے کیا جانیں؟',
     excerpt: 'پروفائل کارڈ، واٹس ایپ بٹن اور بیرونی رابطے کے بارے میں مختصر رہنمائی۔',
     sections: [
@@ -168,8 +168,8 @@ export const blogPosts: BlogPost[] = [
     slug: 'whatsapp-account-security-guide-pakistan',
     title: 'پاکستان میں واٹس ایپ اکاؤنٹ محفوظ رکھنے کے آسان طریقے',
     excerpt: 'دو مرحلوں کی تصدیق، لنکڈ ڈیوائسز کا جائزہ، اور تصدیقی کوڈ کی حفاظت سے اپنے اکاؤنٹ کے خطرات کم کریں۔',
-    image: '/images/blog/chat-privacy.webp',
-    imageAlt: 'تالے اور حفاظتی شیلڈ کے ساتھ آن لائن رازداری کی عکاسی',
+    image: '/blog-assets/account-security.webp',
+    imageAlt: 'اکاؤنٹ کی حفاظت کے لیے تالے کے نشان والا موبائل فون',
     sections: [
       { heading: 'دو مرحلوں کی تصدیق فعال کریں', body: 'واٹس ایپ کی ترتیبات میں اکاؤنٹ کے سکیورٹی اختیارات کھول کر دو مرحلوں کی تصدیق کے لیے اپنا خفیہ PIN بنائیں۔ ایسا PIN منتخب کریں جو دوسروں کے لیے اندازہ لگانا مشکل ہو، اسے کسی چیٹ میں نہ بھیجیں اور اگر ای میل بازیابی کا آپشن دیا جائے تو ایسا ای میل استعمال کریں جس تک صرف آپ کی رسائی ہو۔' },
       { heading: 'تصدیقی کوڈ کسی کو نہ بتائیں', body: 'اکاؤنٹ کو نئے فون پر فعال کرتے وقت آنے والا SMS کوڈ صرف آپ کے لیے ہوتا ہے۔ کوئی جاننے والا، ایجنٹ یا مددگار بن کر بھی یہ کوڈ مانگے تو شیئر نہ کریں۔ اچانک کوڈ آنے کا مطلب ہو سکتا ہے کہ کوئی آپ کے نمبر سے رجسٹریشن کی کوشش کر رہا ہے۔' },
@@ -185,8 +185,8 @@ export const blogPosts: BlogPost[] = [
     slug: 'online-scam-messages-pakistan',
     title: 'پاکستان میں جعلی انعام اور بینک پیغامات کو کیسے پہچانیں؟',
     excerpt: 'فوری کارروائی، غیر متوقع انعام اور مشکوک لنک جیسے اشاروں پر غور کریں، پھر اپنے بینک سے خود تصدیق کریں۔',
-    image: '/images/blog/chat-privacy.webp',
-    imageAlt: 'تالے اور حفاظتی شیلڈ کے ساتھ آن لائن رازداری کی عکاسی',
+    image: '/blog-assets/scam-alert.webp',
+    imageAlt: 'مشکوک پیغام پر تنبیہ دکھاتا موبائل فون',
     sections: [
       { heading: 'جلدی کرنے کا دباؤ خطرے کی علامت ہو سکتا ہے', body: 'جعلی پیغام اکثر کہتا ہے کہ اکاؤنٹ ابھی بند ہو جائے گا، انعام چند منٹ میں ختم ہو جائے گا یا رقم فوراً بھیجنا ضروری ہے۔ اس دباؤ میں لنک نہ کھولیں اور نہ ہی جواب دیں۔ رک کر پیغام کی الگ سے تصدیق کریں۔' },
       { heading: 'لنک اور بھیجنے والے کو خود جانچیں', body: 'ڈسپلے نام یا لوگو اصلی ہونے کی ضمانت نہیں۔ لنک کے پتے کو غور سے دیکھیں، مختصر یا غیر متعلقہ ویب پتے سے محتاط رہیں، اور کسی پیغام کے لنک کے بجائے بینک کی ایپ یا کارڈ پر درج سرکاری نمبر استعمال کریں۔' },
@@ -202,8 +202,8 @@ export const blogPosts: BlogPost[] = [
     slug: 'mobile-data-saving-android-pakistan',
     title: 'موبائل ڈیٹا کم خرچ کرنے کے آسان طریقے',
     excerpt: 'ویڈیو کی کوالٹی، خودکار ڈاؤن لوڈز اور بیک گراؤنڈ استعمال دیکھ کر اپنے موبائل پیکج کو بہتر طریقے سے سنبھالیں۔',
-    image: '/images/blog/chat-privacy.webp',
-    imageAlt: 'تالے اور حفاظتی شیلڈ کے ساتھ آن لائن رازداری کی عکاسی',
+    image: '/blog-assets/data-saving.webp',
+    imageAlt: 'ڈیٹا استعمال اور وائی فائی نشان دکھاتا فون',
     sections: [
       { heading: 'پہلے معلوم کریں ڈیٹا کہاں خرچ ہو رہا ہے', body: 'فون کی نیٹ ورک یا ڈیٹا سیٹنگز میں جا کر ایپ کے حساب سے استعمال دیکھیں۔ مینو کے نام Android فون کے ماڈل اور سافٹ ویئر کے مطابق مختلف ہو سکتے ہیں۔ اپنے ماہانہ پیکج کی مدت کے مطابق ڈیٹا وارننگ یا حد مقرر کریں۔' },
       { heading: 'ویڈیو اور خودکار ڈاؤن لوڈ پر نظر رکھیں', body: 'ویڈیو دیکھتے وقت دستیاب ہو تو کم ڈیٹا والی کوالٹی منتخب کریں۔ میسجنگ ایپس میں تصاویر اور ویڈیو کا خودکار ڈاؤن لوڈ صرف Wi-Fi پر رکھنے سے غیر ضروری خرچ کم ہو سکتا ہے۔ بڑی فائلیں، ایپ اپ ڈیٹس اور آف لائن مواد Wi-Fi دستیاب ہونے پر ڈاؤن لوڈ کریں۔' },
@@ -218,8 +218,8 @@ export const blogPosts: BlogPost[] = [
     slug: 'student-study-routine-pakistan',
     title: 'پاکستانی طلبہ کے لیے حقیقت پسندانہ روزانہ مطالعے کا معمول',
     excerpt: 'مصروف دن، سفر اور گھر کے معمولات کے ساتھ چلنے والا لچکدار مطالعہ پلان بنائیں۔',
-    image: '/images/blog/chat-privacy.webp',
-    imageAlt: 'تالے اور حفاظتی شیلڈ کے ساتھ آن لائن رازداری کی عکاسی',
+    image: '/blog-assets/study-routine.webp',
+    imageAlt: 'کتاب، قلم اور ٹائمر کے ساتھ مطالعے کی میز',
     sections: [
       { heading: 'دن کے تین اہم کام لکھیں', body: 'صبح یا پچھلی رات اگلے دن کے تین ضروری مطالعاتی کام لکھیں۔ ہر کام کو واضح رکھیں، جیسے ایک سبق کے نوٹس دہرانا یا چند مشقیں حل کرنا۔ لمبی فہرست بنانے کے بجائے اہم کام مکمل ہونے پر باقی وقت کے مطابق مزید شامل کریں۔' },
       { heading: 'وقت کو چھوٹے حصوں میں بانٹیں', body: 'اپنی توجہ اور گھریلو یا تعلیمی معمول کے مطابق مطالعے کے مختصر دورانیے رکھیں اور درمیان میں وقفہ لیں۔ ہر طالب علم کے لیے ایک ہی شیڈول ضروری نہیں؛ کالج، ٹیوشن، سفر، بجلی کی بندش یا گھر کی ذمہ داریوں کے مطابق وقت آگے پیچھے کیا جا سکتا ہے۔' },
@@ -231,8 +231,8 @@ export const blogPosts: BlogPost[] = [
     slug: 'healthy-screen-bedtime-routine',
     title: 'رات کو سونے سے پہلے بہتر اسکرین عادتیں کیسے بنائیں؟',
     excerpt: 'ایک مستقل وقت، پرسکون اختتامی معمول اور فون کی کم خلل انداز سیٹنگز رات کو آرام کے لیے مددگار ہو سکتی ہیں۔',
-    image: '/images/blog/chat-privacy.webp',
-    imageAlt: 'تالے اور حفاظتی شیلڈ کے ساتھ آن لائن رازداری کی عکاسی',
+    image: '/blog-assets/bedtime-routine.webp',
+    imageAlt: 'کتاب اور نرم روشنی کے پاس رکھا ہوا موبائل فون',
     sections: [
       { heading: 'سونے سے پہلے اپنا وقت نرم رکھیں', body: 'روزانہ تقریباً ایک ہی وقت پر سونے اور جاگنے کی کوشش کریں۔ سونے سے پہلے کچھ دیر کے لیے فون ایک طرف رکھیں اور کوئی پرسکون سرگرمی چنیں، مثلاً کاغذی کتاب پڑھنا، اگلے دن کی مختصر فہرست بنانا یا ہلکی اسٹریچنگ۔' },
       { heading: 'اطلاعات اور اسکرین کی خلل اندازی کم کریں', body: 'سونے کے وقت غیر ضروری نوٹیفکیشن خاموش کریں، الارم پہلے سے لگا دیں اور فون کو بستر سے کچھ دور رکھیں۔ اگر اسکرین استعمال کرنی ضروری ہو تو روشنائی کم کریں اور ایسا مواد منتخب کریں جو آپ کو دیر تک مصروف یا ذہنی طور پر بے چین نہ رکھے۔' },
