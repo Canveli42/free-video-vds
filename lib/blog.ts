@@ -15,7 +15,7 @@ export const blogPosts: BlogPost[] = [
   "language": "en",
   "title": "Online Chat Privacy: A Practical Checklist",
   "excerpt": "Check what your profile reveals, review camera and microphone access, and protect personal details before starting an online conversation.",
-  "image": "/images/blog/chat-privacy.webp",
+  "image": "/blog-assets/privacy.webp",
   "imageAlt": "A padlock inside a shield illustrating private online conversations",
   "sections": [
     {
@@ -55,7 +55,7 @@ export const blogPosts: BlogPost[] = [
   "language": "en",
   "title": "How to Start a Respectful Online Conversation",
   "excerpt": "Write a clear first message, respect response times and boundaries, and recognize when to pause or leave an online conversation.",
-  "image": "/images/blog/first-chat.webp",
+  "image": "/blog-assets/conversation.webp",
   "imageAlt": "Two message bubbles on a phone illustrating a simple first conversation",
   "sections": [
     {
@@ -95,7 +95,7 @@ export const blogPosts: BlogPost[] = [
   "language": "en",
   "title": "How to Protect Your Messaging Accounts",
   "excerpt": "Use unique passwords, enable extra sign-in protection, review connected devices and prepare recovery options for your messaging accounts.",
-  "image": "/images/blog/chat-privacy.webp",
+  "image": "/blog-assets/account-security.webp",
   "imageAlt": "A golden padlock and shield beside a mobile phone representing account security",
   "sections": [
     {

@@ -21,6 +21,7 @@ app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(compressio
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY'});if(req.path.startsWith('/casper')||req.path.startsWith('/api/'))res.set('Cache-Control','no-store');if(req.path.startsWith('/casper')||req.path.startsWith('/api/casper'))res.set('X-Robots-Tag','noindex, nofollow');next()});
 app.use(express.json({limit:'32kb'}));
 app.use('/assets',express.static(resolve('dist'),{index:false,maxAge:'1h'}));
+app.use('/blog-assets',express.static(resolve('public/blog-assets'),{index:false,maxAge:'1y',immutable:true}));
 app.get('/model-offline-placeholder.webp',(_req,res)=>res.sendFile(resolve('public/model-offline-placeholder.webp')));
 app.use('/images',express.static(resolve('public/images'),{index:false,maxAge:'1d'}));
 app.use('/uploads',express.static(uploadDir,{index:false,maxAge:'1d',setHeaders(res){res.set('Content-Security-Policy',"default-src 'none'; sandbox")}}));
