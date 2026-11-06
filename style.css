@@ -45,3 +45,6 @@
 .blog-section a:focus-visible{outline:3px solid #a50d20;outline-offset:4px}
 @media(min-width:601px) and (max-width:900px){.blog-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.blog-list{grid-template-columns:1fr;gap:20px}.blog-card h2,.blog-card h3{font-size:18px}.blog-card{padding:16px}}
+
+
+.blog-languages{flex-wrap:wrap}.site-footer{flex-wrap:wrap;gap:12px}.blog-section[lang=bn]{font-family:system-ui,"Noto Sans Bengali",sans-serif;line-height:1.9}.blog-section[lang=tr] .blog-article-section p,.blog-section[lang=bn] .blog-article-section p{line-height:1.9}

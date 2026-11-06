@@ -17,7 +17,7 @@ function trackProfileClick(profileId: string) {
   } catch { /* Fall through to a keepalive request. */ }
   void fetch('/api/profile-click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
 }
-export default function Gallery({ initial, initialError, blogMode = 'hidden', blogSlug, blogLanguage = 'ur' }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogSlug?: string; blogLanguage?: 'ur' | 'en' }) {
+export default function Gallery({ initial, initialError, blogMode = 'hidden', blogSlug, blogLanguage = 'ur' }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogSlug?: string; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn' }) {
   const [data, setData] = useState(initial);
   const [cards, setCards] = useState(initial?.profiles.filter(p => p.visible) ?? []);
   const [error, setError] = useState(initialError);
@@ -39,7 +39,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const isHomeSubtitle = normalizedSubtitle === 'meetourhotmodels';
   const siteTabTitle = normalizedPageTitle === 'freehotvideochat' ? (blogMode === 'article' || blogMode === 'listing' ? 'Free Video Chat Live' : 'Free Video Chat Live | Browse Profiles') : normalizedPageTitle.startsWith('casajans') ? copy.agency : pageTitleValue;
   const currentBlogPost = blogMode === 'article' ? findBlogPost(blogSlug) : undefined;
-  const tabTitle = blogMode === 'listing' ? `${blogLanguage === 'en' ? 'Blog' : 'بلاگ'} | ${siteTabTitle}` : currentBlogPost ? `${currentBlogPost.title} | ${siteTabTitle}` : siteTabTitle;
+  const tabTitle = blogMode === 'listing' ? `${({en:'English blog',ur:'بلاگ',tr:'Türkçe blog',bn:'বাংলা ব্লগ'})[blogLanguage]} | ${siteTabTitle}` : currentBlogPost ? `${currentBlogPost.title} | ${siteTabTitle}` : siteTabTitle;
   const titleText = isHomeTitle ? copy.homeTitle : isAgencyHeading ? copy.agency : titleValue;
   const subtitleText = isHomeSubtitle ? copy.homeSubtitle : isModelsHeading ? copy.models : subtitleValue;
   useEffect(() => {
@@ -110,8 +110,9 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio)} alt={ui.adSpace} loading="lazy" decoding="async"/>
       </a>}
     </div>}
-    <footer className="site-footer"><span>{titleText}</span><a className="site-footer-blog-link" href="/blog/" lang="ur">اردو بلاگ</a><a className="site-footer-blog-link" href="/blog/en/" lang="en">English blog</a></footer>
+    <footer className="site-footer"><span>{titleText}</span><a className="site-footer-blog-link" href="/blog/" lang="ur">اردو بلاگ</a><a className="site-footer-blog-link" href="/blog/en/" lang="en">English blog</a><a className="site-footer-blog-link" href="/blog/tr/" lang="tr">Türkçe blog</a><a className="site-footer-blog-link" href="/blog/bn/" lang="bn">বাংলা ব্লগ</a></footer>
     <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>
     </div>
   </>;
 }
+
