@@ -37,7 +37,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const isModelsHeading = !normalizedSubtitle || normalizedSubtitle.startsWith('modelajans');
   const isHomeTitle = normalizedTitle === 'freehotvideochat';
   const isHomeSubtitle = normalizedSubtitle === 'meetourhotmodels';
-  const siteTabTitle = normalizedPageTitle === 'freehotvideochat' ? copy.homeTitle : normalizedPageTitle.startsWith('casajans') ? copy.agency : pageTitleValue;
+  const siteTabTitle = normalizedPageTitle === 'freehotvideochat' ? (blogMode === 'article' || blogMode === 'listing' ? 'Free Video Chat Live' : 'Free Video Chat Live | Browse Profiles') : normalizedPageTitle.startsWith('casajans') ? copy.agency : pageTitleValue;
   const currentBlogPost = blogMode === 'article' ? findBlogPost(blogSlug) : undefined;
   const tabTitle = blogMode === 'listing' ? `${blogLanguage === 'en' ? 'Blog' : 'بلاگ'} | ${siteTabTitle}` : currentBlogPost ? `${currentBlogPost.title} | ${siteTabTitle}` : siteTabTitle;
   const titleText = isHomeTitle ? copy.homeTitle : isAgencyHeading ? copy.agency : titleValue;
