@@ -25,6 +25,22 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Download optimized blog photos
+        run: |
+          mkdir -p public/blog-assets
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 'https://images.unsplash.com/photo-1582046989896-db5fc3a2d858?auto=format&fit=crop&crop=entropy&w=1200&h=675&q=78&fm=webp' -o public/blog-assets/conversation-v2.webp
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 'https://images.unsplash.com/photo-1574547070681-291aeb4b2485?auto=format&fit=crop&crop=entropy&w=1200&h=675&q=78&fm=webp' -o public/blog-assets/privacy-v2.webp
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 'https://images.unsplash.com/photo-1676565415271-764dc0f46a79?auto=format&fit=crop&crop=entropy&w=1200&h=675&q=78&fm=webp' -o public/blog-assets/profile-contact-v2.webp
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 'https://images.unsplash.com/photo-1768839721176-2fa91fdce725?auto=format&fit=crop&crop=entropy&w=1200&h=675&q=78&fm=webp' -o public/blog-assets/account-security-v2.webp
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 'https://images.unsplash.com/photo-1740479048945-46fe33480214?auto=format&fit=crop&crop=entropy&w=1200&h=675&q=78&fm=webp' -o public/blog-assets/scam-alert-v2.webp
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 'https://images.unsplash.com/photo-1610034463992-aea5e8f62d89?auto=format&fit=crop&crop=entropy&w=1200&h=675&q=78&fm=webp' -o public/blog-assets/data-saving-v2.webp
+          test -s public/blog-assets/conversation-v2.webp
+          test -s public/blog-assets/privacy-v2.webp
+          test -s public/blog-assets/profile-contact-v2.webp
+          test -s public/blog-assets/account-security-v2.webp
+          test -s public/blog-assets/scam-alert-v2.webp
+          test -s public/blog-assets/data-saving-v2.webp
+
       - name: Build website assets
         run: |
           npm ci
@@ -48,7 +64,7 @@ jobs:
           VDS_DEPLOY_KEY: ${{ secrets.VDS_DEPLOY_KEY }}
         run: |
           install -m 700 -d "$HOME/.ssh"
-          printf '%s\n' "$VDS_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
+          printf '%s\\n' "$VDS_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
           chmod 600 "$HOME/.ssh/id_ed25519"
           ssh-keyscan -T 10 -t ed25519 185.246.113.202 > "$HOME/.ssh/known_hosts"
           ssh-keygen -lf "$HOME/.ssh/known_hosts"
@@ -57,13 +73,13 @@ jobs:
       - name: Deploy application code
         if: steps.deploy-config.outputs.enabled == 'true'
         run: |
-          rsync -rz --no-times --no-perms --no-owner --no-group --omit-dir-times --delete \
-            --exclude='.git/' \
-            --exclude='node_modules/' \
-            --exclude='/public/images/' \
-            --exclude='/public/model-offline-placeholder.webp' \
-            --exclude='/seed.json' \
-            --exclude='/data/' \
+          rsync -rz --no-times --no-perms --no-owner --no-group --omit-dir-times --delete \\
+            --exclude='.git/' \\
+            --exclude='node_modules/' \\
+            --exclude='/public/images/' \\
+            --exclude='/public/model-offline-placeholder.webp' \\
+            --exclude='/seed.json' \\
+            --exclude='/data/' \\
             ./ freevideo-deploy@185.246.113.202:/opt/free-video/
-          ssh -i "$HOME/.ssh/id_ed25519" freevideo-deploy@185.246.113.202 \
+          ssh -i "$HOME/.ssh/id_ed25519" freevideo-deploy@185.246.113.202 \\
             'cd /opt/free-video && npm ci --omit=dev && sudo -n /usr/bin/systemctl restart free-video'
