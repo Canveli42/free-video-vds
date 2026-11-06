@@ -1,5 +1,7 @@
 import { blogPosts, findBlogPost } from '../lib/blog';
-import { imgAttrs } from '../wix/media';
+function blogImage(src: string, sizes: string) {
+  return {src, srcSet: [480,800,1200].map(w => `${src.replace('-1200.webp', '-'+w+'.webp')} ${w}w`).join(', '), sizes};
+}
 
 type BlogMode = 'hidden' | 'preview' | 'listing' | 'article';
 
@@ -11,6 +13,7 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
   const indexUrl = english ? '/blog/en/' : '/blog/';
   const filteredPosts = blogPosts.filter(item => (item.language || 'ur') === currentLanguage);
   const posts = mode === 'preview' ? filteredPosts.slice(0, 3) : filteredPosts;
+  const CardHeading = mode === 'listing' ? 'h2' : 'h3';
   const ListingHeading = mode === 'listing' ? 'h1' : 'h2';
   const currentIndex = filteredPosts.findIndex(item => item.slug === post?.slug);
   const related = [...filteredPosts.slice(currentIndex + 1), ...filteredPosts.slice(0, currentIndex)].slice(0, 2);
@@ -23,7 +26,7 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
         <p className="blog-kicker">{english ? 'Online communication guides' : 'پاکستانی قارئین کے لیے رہنمائی'}</p>
         <h1 id="blog-heading">{post.title}</h1>
         <p className="blog-excerpt">{post.excerpt}</p>
-        {post.image && <img className="blog-hero-image" width={1200} height={675} {...imgAttrs(post.image, '(max-width: 850px) calc(100vw - 58px), 790px', 9 / 16)} alt={post.imageAlt || post.title} loading="eager" decoding="async"/>}
+        {post.image && <img className="blog-hero-image" width={1200} height={675} {...blogImage(post.image, '(max-width: 850px) calc(100vw - 58px), 790px')} alt={post.imageAlt || post.title} loading="eager" fetchPriority="high" decoding="async"/>}
         <nav className="blog-sources" aria-label={english ? 'On this page' : 'اس تحریر میں'}><h2>{english ? 'On this page' : 'اس تحریر میں'}</h2><ol>{post.sections.map((section, index) => <li key={section.heading}><a href={`#section-${index + 1}`}>{section.heading}</a></li>)}</ol></nav>
         {post.sections.map((section, index) => <section className="blog-article-section" key={section.heading}>
           <h2 id={`section-${index + 1}`} style={{ scrollMarginTop: '2rem' }}>{section.heading}</h2>
@@ -41,8 +44,8 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
         {mode === 'preview' && <a className="blog-all-link" href={indexUrl}>{english ? 'View all articles' : 'تمام تحریریں دیکھیں'}</a>}
       </div>
       <div className="blog-list">{posts.map(item => <article className="blog-card" key={item.slug}>
-        {item.image && <a href={`/blog/${item.slug}/`} aria-label={item.title}><img className="blog-card-image" width={1200} height={675} {...imgAttrs(item.image, '(max-width: 700px) calc(100vw - 54px), 31vw', 9 / 16)} alt={item.imageAlt || item.title} loading="lazy" decoding="async"/></a>}
-        <h3><a href={`/blog/${item.slug}/`}>{item.title}</a></h3>
+        {item.image && <a href={`/blog/${item.slug}/`} aria-label={item.title}><img className="blog-card-image" width={1200} height={675} {...blogImage(item.image, '(max-width: 600px) calc(100vw - 56px), (max-width: 900px) 44vw, 310px')} alt={item.imageAlt || item.title} loading="lazy" decoding="async"/></a>}
+        <CardHeading><a href={`/blog/${item.slug}/`}>{item.title}</a></CardHeading>
         <p>{item.excerpt}</p>
         <a className="blog-read-link" href={`/blog/${item.slug}/`}>{english ? 'Read the guide' : 'مکمل تحریر پڑھیں'} <span aria-hidden="true">{english ? '→' : '←'}</span></a>
 
