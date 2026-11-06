@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import multer from 'multer';
 import sharp from 'sharp';
 import {randomBytes,createHash,scrypt,timingSafeEqual,createHmac} from 'node:crypto';
@@ -16,7 +17,7 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 let key=get('challenge-key');if(!key){key=randomBytes(32).toString('hex');put('challenge-key','private',key)}
 const sign=v=>createHmac('sha256',key).update(v).digest('hex');
 const safeEqual=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
-app.disable('x-powered-by');app.set('trust proxy','loopback');
+app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(compression({threshold:1024}));
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY'});if(req.path.startsWith('/casper')||req.path.startsWith('/api/'))res.set('Cache-Control','no-store');if(req.path.startsWith('/casper')||req.path.startsWith('/api/casper'))res.set('X-Robots-Tag','noindex, nofollow');next()});
 app.use(express.json({limit:'32kb'}));
 app.use('/assets',express.static(resolve('dist'),{index:false,maxAge:'1h'}));
@@ -51,3 +52,4 @@ app.use((_req,res)=>res.status(404).send('Sayfa bulunamadı.'));
 const server=app.listen(port,host,()=>console.log(`Site hazır: http://${host}:${port}`));
 setInterval(()=>{const now=Date.now();db.prepare('DELETE FROM sessions WHERE expires<?').run(now);db.prepare('DELETE FROM attempts WHERE expires<?').run(now)},3600000).unref();
 process.on('SIGTERM',()=>server.close(()=>{db.close();process.exit(0)}));
+
