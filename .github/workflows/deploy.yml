@@ -52,7 +52,7 @@ jobs:
           chmod 600 "$HOME/.ssh/id_ed25519"
           ssh-keyscan -T 10 -t ed25519 185.246.113.202 > "$HOME/.ssh/known_hosts"
           ssh-keygen -lf "$HOME/.ssh/known_hosts"
-          ssh-keygen -lf "$HOME/.ssh/known_hosts" | grep -F 'SHA256:OBEb/6S5XuNtiQVn6sNhJrXMKE7CJkc0dCqUKhvRCNY'
+          ssh-keygen -lf "$HOME/.ssh/known_hosts" | grep -F 'SHA256:OBEb/6S5XuNtiQVn6sNhJrXMkE7CJkcOdCqUKhvRCNY'
 
       - name: Deploy application code
         if: steps.deploy-config.outputs.enabled == 'true'
