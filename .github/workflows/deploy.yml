@@ -57,7 +57,7 @@ jobs:
       - name: Deploy application code
         if: steps.deploy-config.outputs.enabled == 'true'
         run: |
-          rsync -az --no-times --omit-dir-times --delete \
+          rsync -rz --no-times --no-perms --no-owner --no-group --omit-dir-times --delete \
             --exclude='.git/' \
             --exclude='node_modules/' \
             --exclude='/public/images/' \
