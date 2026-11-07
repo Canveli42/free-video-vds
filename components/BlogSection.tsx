@@ -34,6 +34,7 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
         <p className="blog-kicker">{t.kicker}</p>
         <h1 id="blog-heading">{post.title}</h1>
         <p className="blog-excerpt">{post.excerpt}</p>
+        {post.publishedAt && <p className="blog-published"><time dateTime={post.publishedAt}>{new Intl.DateTimeFormat(({tr:"tr-TR",en:"en-GB",ur:"ur-PK",bn:"bn-BD"})[currentLanguage],{dateStyle:"long",timeZone:"UTC"}).format(new Date(post.publishedAt+"T00:00:00Z"))}</time></p>}
         {post.image && <img className="blog-hero-image" width={1200} height={675} {...blogImage(post.image, '(max-width: 850px) calc(100vw - 58px), 790px')} alt={post.imageAlt || post.title} loading="eager" fetchPriority="high" decoding="async"/>}
         <nav className="blog-sources" aria-label={t.contents}><h2>{t.contents}</h2><ol>{post.sections.map((section, index) => <li key={section.heading}><a href={`#section-${index + 1}`}>{section.heading}</a></li>)}</ol></nav>
         {post.sections.map((section, index) => <section className="blog-article-section" key={section.heading}>
@@ -61,4 +62,5 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
     </>}
   </section>;
 }
+
 

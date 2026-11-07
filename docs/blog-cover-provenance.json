@@ -1,0 +1,114 @@
+{
+  "created": "2026-11-07",
+  "method": "Built-in image generation; editorial concept illustrations, not screenshots or product tests.",
+  "covers": [
+    {
+      "name": "wifi",
+      "files": [
+        "public/blog-assets/wifi-guide-v1-480.webp",
+        "public/blog-assets/wifi-guide-v1-800.webp",
+        "public/blog-assets/wifi-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. A candid wide editorial photograph of a small white wireless router on an open shelf in a real lived-in living room, leafy plant beside shelf, afternoon window light, no people, muted sage and warm white, no text or logos."
+    },
+    {
+      "name": "scan",
+      "files": [
+        "public/blog-assets/scan-guide-v1-480.webp",
+        "public/blog-assets/scan-guide-v1-800.webp",
+        "public/blog-assets/scan-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. A close overhead editorial photograph of two hands holding a smartphone directly above a plain paper receipt on a dark blue desk, phone visibly framing the receipt for document scanning, soft daylight, no legible personal details, no brand marks."
+    },
+    {
+      "name": "maps",
+      "files": [
+        "public/blog-assets/maps-guide-v1-480.webp",
+        "public/blog-assets/maps-guide-v1-800.webp",
+        "public/blog-assets/maps-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. A wide travel editorial photograph outdoors: folded road map and compass on a weathered wooden picnic table, smartphone showing a simple abstract road map, mountains blurred far behind, natural morning light, no legible text or logos."
+    },
+    {
+      "name": "captions",
+      "files": [
+        "public/blog-assets/captions-guide-v1-480.webp",
+        "public/blog-assets/captions-guide-v1-800.webp",
+        "public/blog-assets/captions-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. A cinematic editorial photo of an adult watching a laptop at home in the evening, side angle, laptop screen a nature documentary with two unobtrusive abstract subtitle bars, ochre lamplight, cozy room, no readable words or logos."
+    },
+    {
+      "name": "transfer",
+      "files": [
+        "public/blog-assets/transfer-guide-v1-480.webp",
+        "public/blog-assets/transfer-guide-v1-800.webp",
+        "public/blog-assets/transfer-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. A crisp closeup editorial photograph of a black Android-style smartphone connected by one short USB cable to a silver laptop on a white desk, a few small printed landscape photographs nearby, daylight, cool blue accents, no logos or readable UI."
+    },
+    {
+      "name": "notifications",
+      "files": [
+        "public/blog-assets/notifications-guide-v1-480.webp",
+        "public/blog-assets/notifications-guide-v1-800.webp",
+        "public/blog-assets/notifications-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. A conceptual editorial still life photograph of a smartphone lying face up with several simple notification cards visible but no readable text, beside a small mechanical desk bell on pale lavender surface, strong diagonal sunlight, no logos."
+    },
+    {
+      "name": "mail",
+      "files": [
+        "public/blog-assets/mail-guide-v1-480.webp",
+        "public/blog-assets/mail-guide-v1-800.webp",
+        "public/blog-assets/mail-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. Editorial conceptual photo of neatly sorted paper envelopes in three wooden compartments on a sunny desk, laptop blurred in background, one empty compartment with free space, coral and cream colors, close low angle, no text or logos."
+    },
+    {
+      "name": "qr",
+      "files": [
+        "public/blog-assets/qr-guide-v1-480.webp",
+        "public/blog-assets/qr-guide-v1-800.webp",
+        "public/blog-assets/qr-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. Natural editorial photograph in a modern cafe: hand holding smartphone pointed toward a small standing black and white QR menu card on a round terrazzo table, pastries softly blurred behind, morning light, QR pattern illustrative not a real service, no readable text or logos."
+    },
+    {
+      "name": "hotspot",
+      "files": [
+        "public/blog-assets/hotspot-guide-v1-480.webp",
+        "public/blog-assets/hotspot-guide-v1-800.webp",
+        "public/blog-assets/hotspot-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. Wide authentic editorial photograph of an adult student working with laptop and smartphone side by side on a quiet outdoor balcony in Lahore, distant city rooftops, early warm daylight, blue shirt, no text no brand marks. Theme mobile internet shared with laptop."
+    },
+    {
+      "name": "keyboard",
+      "files": [
+        "public/blog-assets/keyboard-guide-v1-480.webp",
+        "public/blog-assets/keyboard-guide-v1-800.webp",
+        "public/blog-assets/keyboard-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. Close editorial photo of hands typing on a smartphone above a woven teal cloth, keyboard on screen with simple small abstract key shapes, a Bengali paperback closed beside it with no readable title, bright daylight, no branding, believable hands."
+    },
+    {
+      "name": "lens",
+      "files": [
+        "public/blog-assets/lens-guide-v1-480.webp",
+        "public/blog-assets/lens-guide-v1-800.webp",
+        "public/blog-assets/lens-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. Editorial photograph of a smartphone held above an open recipe notebook on a kitchen counter, phone camera framing a short handwritten list, fresh tomatoes and a wooden spoon nearby, warm terracotta colors, no readable words or brands, natural candid angle."
+    },
+    {
+      "name": "calendar",
+      "files": [
+        "public/blog-assets/calendar-guide-v1-480.webp",
+        "public/blog-assets/calendar-guide-v1-800.webp",
+        "public/blog-assets/calendar-guide-v1-1200.webp"
+      ],
+      "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. Overhead editorial photograph of a weekly paper planner with seven columns of small colored blocks without readable words, capped pens, yellow sticky notes and an analog clock on a pale wood study desk, bright morning sunlight, no phone, no text or logos."
+    }
+  ]
+}
