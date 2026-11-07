@@ -62,3 +62,6 @@
 .site-toolbar .language-picker{position:static;flex:0 1 auto;min-width:0;min-height:36px;z-index:auto}
 .site-toolbar .language-picker select{min-width:0}
 @media(max-width:520px){.site-header{padding-top:8px}.site-toolbar{gap:8px;margin-bottom:18px}.site-toolbar .language-picker select{max-width:100px}.site-brand-wordmark{font-size:11px}.site-brand img{width:34px;height:34px}}
+
+/* Keep the brand close to the top-left edge without moving the language menu. */
+.site-brand{transform:translate(-4px,-4px)}
