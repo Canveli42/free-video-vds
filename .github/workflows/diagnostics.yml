@@ -1,0 +1,33 @@
+name: Read-only diagnostics
+on:
+  push:
+    branches: [diagnostics/network-check]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          KEY: ${{ secrets.VDS_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          ssh-keyscan -T 10 -t ed25519 185.246.113.202 > "$HOME/.ssh/known_hosts"
+          ssh-keygen -lf "$HOME/.ssh/known_hosts" | grep -F 'SHA256:OBEb/6S5XuNtiQVn6sNhJrXMkE7CJkcOdCqUKhvRCNY'
+          ssh -o BatchMode=yes -o ConnectTimeout=15 freevideo-deploy@185.246.113.202 'bash -s' <<'REMOTE'
+          date -Is
+          uptime
+          free -h
+          df -h /
+          systemctl is-active nginx free-video systemd-networkd NetworkManager
+          systemctl show free-video -p NRestarts -p ActiveState -p MemoryCurrent
+          ip -brief address
+          ip route
+          networkctl status --no-pager 2>&1 | head -50
+          ls -lt /etc/netplan
+          journalctl -u systemd-networkd -u free-video --since "2026-11-07 02:00:00 UTC" --no-pager -n 60 2>&1
+          curl -sS --max-time 5 -o /dev/null -w 'APP HTTP %{http_code}\n' http://127.0.0.1:3000/
+          REMOTE
