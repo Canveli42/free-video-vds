@@ -84,7 +84,13 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   return <>
     <div className="site-page" lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
     <header className="site-header">
+      <div className="site-toolbar">
+        <a className="site-brand" href="/" aria-label="Free Video Chat Live — Home" dir="ltr">
+          <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
+          <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
+        </a>
       <label className="language-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><span className="visually-hidden">{ui.language}</span><select aria-label={ui.language} value={language} onChange={e => { const next = e.target.value as LanguageId; setLanguage(next); try { localStorage.setItem('cas_site_language', next); } catch { /* Language still changes for this visit. */ } }}>{languages.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select><span className="language-chevron" aria-hidden="true">⌄</span></label>
+      </div>
       <div className="site-title"><FireIcon side="left"/>{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}<FireIcon side="right"/></div><p>{subtitleText}</p>
     </header>
     {error && <p className="status error" role="status">{ui.error}</p>}
@@ -115,4 +121,5 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     </div>
   </>;
 }
+
 
