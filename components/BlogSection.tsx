@@ -23,7 +23,8 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
   const CardHeading = mode === 'listing' ? 'h2' : 'h3';
   const ListingHeading = mode === 'listing' ? 'h1' : 'h2';
   const currentIndex = filteredPosts.findIndex(item => item.slug === post?.slug);
-  const related = [...filteredPosts.slice(currentIndex + 1), ...filteredPosts.slice(0, currentIndex)].slice(0, 2);
+  const curatedRelated = (post?.relatedSlugs || []).map(findBlogPost).filter((item): item is NonNullable<typeof item> => !!item && (item.language || 'ur') === currentLanguage && item.slug !== post?.slug);
+  const related = curatedRelated.length ? curatedRelated : [...filteredPosts.slice(currentIndex + 1), ...filteredPosts.slice(0, currentIndex)].slice(0, 2);
 
   return <section className={`blog-section blog-${mode}`} lang={currentLanguage} dir={rtl ? 'rtl' : 'ltr'} aria-labelledby="blog-heading">
     <nav className="blog-languages" aria-label={t.language}>{(['tr','bn','en','ur'] as const).map(lang => {const translated = post?.translationKey ? blogPosts.find(p => p.translationKey === post.translationKey && p.language === lang) : undefined; const href = translated ? `/blog/${translated.slug}/` : lang === 'ur' ? '/blog/' : `/blog/${lang}/`; return <a key={lang} href={href} lang={lang} hrefLang={lang} aria-current={currentLanguage === lang ? 'page' : undefined}>{labels[lang].name}</a>;})}</nav>
@@ -37,7 +38,7 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
         <nav className="blog-sources" aria-label={t.contents}><h2>{t.contents}</h2><ol>{post.sections.map((section, index) => <li key={section.heading}><a href={`#section-${index + 1}`}>{section.heading}</a></li>)}</ol></nav>
         {post.sections.map((section, index) => <section className="blog-article-section" key={section.heading}>
           <h2 id={`section-${index + 1}`} style={{ scrollMarginTop: '2rem' }}>{section.heading}</h2>
-          <p>{section.body}</p>
+          {section.body.split(/\n\n+/).map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph}</p>)}
         </section>)}
         {!!post.sources?.length && <section className="blog-sources" aria-label={t.sources}><h2>{t.sources}</h2><ul>{post.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a></li>)}</ul></section>}
         {!!related.length && <section className="blog-sources"><h2>{t.related}</h2><ul>{related.map(item => <li key={item.slug}><a href={`/blog/${item.slug}/`}>{item.title}</a></li>)}</ul></section>}

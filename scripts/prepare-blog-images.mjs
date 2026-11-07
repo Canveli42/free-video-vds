@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, writeFile, readFile} from 'node:fs/promises';
 const photos = {
   "call": "1758876020337-2501eeb1ede5",
   "cafe": "1769153662792-5510efba2d5d",
@@ -35,3 +35,13 @@ for (const [name,id] of Object.entries(photos)) {
     console.log(name,width,output.length);
   }
 }
+// Original editorial covers are committed locally, with no external image fetch.
+for (const name of ['storage','nightphoto','speaking','battery']) {
+  const buffer = await readFile('public/blog-originals/'+name+'-v1.webp');
+  for (const width of [480,800,1200]) {
+    const output = await sharp(buffer).resize(width,Math.round(width*9/16),{fit:'cover'}).webp({quality:78}).toBuffer();
+    await writeFile('public/blog-assets/'+name+'-v1-'+width+'.webp',output);
+    console.log(name,width,output.length);
+  }
+}
+
