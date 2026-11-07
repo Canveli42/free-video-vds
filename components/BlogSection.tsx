@@ -11,10 +11,10 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
   const currentLanguage = post?.language || language;
   const indexUrl = currentLanguage === 'ur' ? '/blog/' : `/blog/${currentLanguage}/`;
   const labels = {
-    en: {name:'English', title:'English blog', latest:'Latest guides', blog:'Blog', kicker:'Online communication guides', contents:'On this page', sources:'Sources and further reading', related:'Related guides', missing:'This article is not available', all:'View all articles', read:'Read the guide', breadcrumb:'Breadcrumb', language:'Blog language'},
+    en: {name:'English', title:'English blog', latest:'Latest guides', blog:'Blog', kicker:'Practical guides for everyday life', contents:'On this page', sources:'Sources and further reading', related:'Related guides', missing:'This article is not available', all:'View all articles', read:'Read the guide', breadcrumb:'Breadcrumb', language:'Blog language'},
     ur: {name:'اردو', title:'بلاگ', latest:'بلاگ کی تازہ تحریریں', blog:'بلاگ', kicker:'پاکستانی قارئین کے لیے رہنمائی', contents:'اس تحریر میں', sources:'مزید رہنمائی', related:'متعلقہ تحریریں', missing:'یہ تحریر دستیاب نہیں', all:'تمام تحریریں دیکھیں', read:'مکمل تحریر پڑھیں', breadcrumb:'صفحے کا راستہ', language:'بلاگ کی زبان'},
-    tr: {name:'Türkçe', title:'Türkçe blog', latest:'Son rehberler', blog:'Blog', kicker:'Çevrimiçi iletişim rehberleri', contents:'Bu yazıda', sources:'Kaynaklar ve ek bilgiler', related:'İlgili rehberler', missing:'Bu yazı bulunamadı', all:'Tüm yazıları gör', read:'Rehberi oku', breadcrumb:'Sayfa yolu', language:'Blog dili'},
-    bn: {name:'বাংলা', title:'বাংলা ব্লগ', latest:'নতুন নির্দেশিকা', blog:'ব্লগ', kicker:'অনলাইন যোগাযোগের নির্দেশিকা', contents:'এই লেখায়', sources:'তথ্যসূত্র ও আরও পড়ুন', related:'সম্পর্কিত নির্দেশিকা', missing:'এই লেখাটি পাওয়া যায়নি', all:'সব লেখা দেখুন', read:'লেখাটি পড়ুন', breadcrumb:'পাতার পথ', language:'ব্লগের ভাষা'},
+    tr: {name:'Türkçe', title:'Türkçe blog', latest:'Son rehberler', blog:'Blog', kicker:'Günlük yaşam ve teknoloji rehberleri', contents:'Bu yazıda', sources:'Kaynaklar ve ek bilgiler', related:'İlgili rehberler', missing:'Bu yazı bulunamadı', all:'Tüm yazıları gör', read:'Rehberi oku', breadcrumb:'Sayfa yolu', language:'Blog dili'},
+    bn: {name:'বাংলা', title:'বাংলা ব্লগ', latest:'নতুন নির্দেশিকা', blog:'ব্লগ', kicker:'দৈনন্দিন জীবন ও প্রযুক্তির নির্দেশিকা', contents:'এই লেখায়', sources:'তথ্যসূত্র ও আরও পড়ুন', related:'সম্পর্কিত নির্দেশিকা', missing:'এই লেখাটি পাওয়া যায়নি', all:'সব লেখা দেখুন', read:'লেখাটি পড়ুন', breadcrumb:'পাতার পথ', language:'ব্লগের ভাষা'},
   };
   const t = labels[currentLanguage];
   const rtl = currentLanguage === 'ur';
@@ -40,6 +40,10 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
         {post.sections.map((section, index) => <section className="blog-article-section" key={section.heading}>
           <h2 id={`section-${index + 1}`} style={{ scrollMarginTop: '2rem' }}>{section.heading}</h2>
           {section.body.split(/\n\n+/).map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph}</p>)}
+          {section.illustration && <figure className="blog-inline-figure">
+            <img src={section.illustration.src} alt={section.illustration.alt} width={section.illustration.width} height={section.illustration.height} loading="lazy" decoding="async"/>
+            <figcaption>{section.illustration.caption}</figcaption>
+          </figure>}
         </section>)}
         {!!post.sources?.length && <section className="blog-sources" aria-label={t.sources}><h2>{t.sources}</h2><ul>{post.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a></li>)}</ul></section>}
         {!!related.length && <section className="blog-sources"><h2>{t.related}</h2><ul>{related.map(item => <li key={item.slug}><a href={`/blog/${item.slug}/`}>{item.title}</a></li>)}</ul></section>}

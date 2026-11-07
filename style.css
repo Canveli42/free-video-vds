@@ -65,3 +65,16 @@
 
 /* Keep the brand close to the top-left edge without moving the language menu. */
 .site-brand{transform:translate(-4px,-4px)}
+
+/* Editorial workflow illustrations remain light and readable at narrow widths. */
+.blog-inline-figure{margin:28px 0;padding:16px;border:1px solid #e6e3dc;border-radius:18px;background:#faf9f6;text-align:center}
+.blog-inline-figure img{display:block;width:100%;height:auto;max-width:720px;margin:0 auto}
+.blog-inline-figure figcaption{font-size:16px;line-height:1.8;color:#34434b;margin-top:12px;overflow-wrap:anywhere}
+@media(max-width:520px){.blog-inline-figure{padding:10px;margin:24px 0}.blog-inline-figure figcaption{font-size:15px}}
+
+.site-page-blog .site-header{padding-bottom:0}
+.site-page-blog .site-toolbar{margin-bottom:0}
+.site-page-blog .blog-section{margin-top:18px}
+.blog-home-link{color:#a71932;font-size:15px;font-weight:650;text-decoration:none;padding:10px 14px;border:1px solid #e5cbd1;border-radius:999px;background:#fff}
+.blog-home-link:hover{text-decoration:underline}
+.blog-main{display:block}

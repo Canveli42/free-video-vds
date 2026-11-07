@@ -1,0 +1,472 @@
+{
+  "publishedAt": "2026-11-07",
+  "covers": [
+    {
+      "key": "screen-record",
+      "prompt": "Wide 16:9 editorial photograph, realistic home computer corner. Close oblique view of a black monitor showing an abstract blank blue window with a simple red recording dot, a hand on a mouse in foreground, no readable interface text, cobalt blue evening light and warm desk lamp, tidy but lived in. Topic screen recording. No brand logos, no captions, no watermark. Distinct photographic composition.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/screen-record-g2-480.webp",
+        "public/blog-assets/screen-record-g2-800.webp",
+        "public/blog-assets/screen-record-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "mail-filter",
+      "prompt": "Wide 16:9 premium editorial still life photograph. Overhead view of cream desk with neatly sorted ivory envelopes in three trays, muted coral, teal and ochre index tabs; a closed silver laptop cropped at upper edge, diagonal window shadows. Topic sorting email. No readable writing, no logos, no watermark. Natural paper textures, restrained colors, uncluttered.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/mail-filter-g2-480.webp",
+        "public/blog-assets/mail-filter-g2-800.webp",
+        "public/blog-assets/mail-filter-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "voice-type",
+      "prompt": "Wide 16:9 realistic editorial photo of a small matte black USB microphone with foam head in sharp foreground, a laptop with softly blurred plain document behind it, burgundy curtain background, morning side light. Topic voice dictation into documents. No readable words, no logos, no watermark. Warm elegant photographic depth.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/voice-type-g2-480.webp",
+        "public/blog-assets/voice-type-g2-800.webp",
+        "public/blog-assets/voice-type-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "drive-share",
+      "prompt": "Wide 16:9 conceptual editorial photograph, two open laptops on opposite ends of a shared oak table, between them a single blue paper folder and a small USB drive, one person's hand offering folder to another, neutral soft daylight, cafe interior blurred. Topic sharing files with the right recipient. Screens indistinct, no text, no logos, no watermark.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/drive-share-g2-480.webp",
+        "public/blog-assets/drive-share-g2-800.webp",
+        "public/blog-assets/drive-share-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "tab-groups",
+      "prompt": "Wide 16:9 editorial still life photo from a low side angle. Three separated stacks of blank research index cards with blue yellow and crimson tabs, an open laptop softly blurred behind, charcoal tabletop, crisp window light. Browser tab grouping metaphor. No words, no brand logos, no watermark. Balanced authentic premium magazine image.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/tab-groups-g2-480.webp",
+        "public/blog-assets/tab-groups-g2-800.webp",
+        "public/blog-assets/tab-groups-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "zotero",
+      "prompt": "Wide 16:9 realistic editorial photograph in a quiet university library. Reading table with a stack of worn scholarly books, an open notebook with indistinct handwritten notes and pencil, laptop partially visible on far left, tall softly blurred bookshelves and green shaded reading lamp. Warm forest-green and walnut palette. No readable text or logos, no watermark. Research organization theme.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/zotero-g2-480.webp",
+        "public/blog-assets/zotero-g2-800.webp",
+        "public/blog-assets/zotero-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "audacity",
+      "prompt": "Wide 16:9 cinematic editorial photograph of a compact home sound recording setup, silver studio microphone with circular pop filter at right, black closed-back headphones resting on audio interface at left, dark acoustic wall, subtle amber light, shallow depth. No logos, text or watermark. Credible realistic equipment.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/audacity-g2-480.webp",
+        "public/blog-assets/audacity-g2-800.webp",
+        "public/blog-assets/audacity-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "stargaze",
+      "prompt": "Wide 16:9 natural editorial night photograph. Two small adult silhouettes sitting in folding chairs looking at a clear dark sky from a safe open hilltop, dim red flashlight by a notebook, scattered realistic stars and gentle horizon glow. No telescope, no exaggerated giant planets or impossible galaxy, no text logos watermark. Calm deep navy, distant rolling hills.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/stargaze-g2-480.webp",
+        "public/blog-assets/stargaze-g2-800.webp",
+        "public/blog-assets/stargaze-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "sheets",
+      "prompt": "Wide 16:9 refined conceptual still life photo. Overhead white tabletop with a neatly ruled paper task grid, small round teal amber gray tokens placed in rows, pencil and ruler at edge; simple unlettered grid with no readable writing. Topic spreadsheet task statuses. Hard morning shadows, fresh mint accent, no branding or watermark.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/sheets-g2-480.webp",
+        "public/blog-assets/sheets-g2-800.webp",
+        "public/blog-assets/sheets-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "ebook",
+      "prompt": "Wide 16:9 editorial photograph of a matte e-reader showing softly indistinct lines, resting against an open aged book on a linen blanket beside a large window, rain on glass and autumn trees out of focus, a ceramic cup at edge. Quiet reading afternoon, soft gray lavender palette. No readable text, no logos watermark.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/ebook-g2-480.webp",
+        "public/blog-assets/ebook-g2-800.webp",
+        "public/blog-assets/ebook-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "keep-list",
+      "prompt": "Wide 16:9 realistic editorial photograph in a home kitchen. Overhead view of fresh tomatoes, green herbs, lentils in a glass jar and a reusable shopping bag on a stone counter. A smartphone at edge with simple indistinct checklist rows, warm morning light, olive and terracotta tones. Topic shared grocery list. No words logos watermark.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/keep-list-g2-480.webp",
+        "public/blog-assets/keep-list-g2-800.webp",
+        "public/blog-assets/keep-list-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "youtube-study",
+      "prompt": "Wide 16:9 editorial photograph of a young adult South Asian student seen over the shoulder wearing headphones, watching a tablet on a stand, open notebook and pencil in foreground, bright uncluttered study corner with pale blue wall. Tablet shows indistinct educational shapes without text. Authentic natural light, no branding or watermark.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/youtube-study-g2-480.webp",
+        "public/blog-assets/youtube-study-g2-800.webp",
+        "public/blog-assets/youtube-study-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "focus-mode",
+      "prompt": "Wide 16:9 conceptual editorial photograph. Smartphone placed face down inside a shallow felt tray on a side table, foreground open notebook with blank pages and a small sand timer, window light crossing a quiet room. Sage green wall, calm minimalist framing, no text or logos. Topic focused study without phone distraction.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/focus-mode-g2-480.webp",
+        "public/blog-assets/focus-mode-g2-800.webp",
+        "public/blog-assets/focus-mode-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "offline-translate",
+      "prompt": "Wide 16:9 travel editorial photo, close view of an adult hand holding a phone beside a paper phrasebook and railway travel bag on a station bench, destination boards deliberately out of focus, soft golden afternoon light, realistic discreet scene. Screen has abstract speech bubbles only no readable text, no logos watermark. Topic offline translation.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/offline-translate-g2-480.webp",
+        "public/blog-assets/offline-translate-g2-800.webp",
+        "public/blog-assets/offline-translate-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "photo-album",
+      "prompt": "Wide 16:9 editorial photo, intimate overhead view of printed family holiday landscape photographs spread across a warm wooden table, tablet on right displaying an indistinct image grid, adult hands selecting a photo, sunlit room. Photos show scenery rather than recognizable faces, no readable text logos watermark. Rich warm natural colors.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/photo-album-g2-480.webp",
+        "public/blog-assets/photo-album-g2-800.webp",
+        "public/blog-assets/photo-album-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "resume",
+      "prompt": "Wide 16:9 realistic editorial photograph, close crop of hands reviewing a clean single-page document with indistinct lines on a clipboard, black pen, navy folder and laptop corner, bright professional workspace. Cream paper, deep navy accent, crisp daylight. Topic writing a clear CV. No readable words no logos watermark.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/resume-g2-480.webp",
+        "public/blog-assets/resume-g2-800.webp",
+        "public/blog-assets/resume-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "forms",
+      "prompt": "Wide 16:9 high-end editorial still life photograph of a clipboard with a simple blank survey layout, three large empty selection circles per row, pencil beside it, softly blurred community workshop chairs behind. Clay orange wall and cobalt blue clipboard, afternoon sunlight. No words logos or watermark.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/forms-g2-480.webp",
+        "public/blog-assets/forms-g2-800.webp",
+        "public/blog-assets/forms-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "schedule-mail",
+      "prompt": "Wide 16:9 conceptual editorial photograph. Small elegant analog clock at 9 oclock beside a sealed ivory envelope and closed coral notebook, dark blue desktop, sunrise light from left. A laptop blurred in background. Topic sending an email at a planned time. No writing logos or watermark, realistic materials.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/schedule-mail-g2-480.webp",
+        "public/blog-assets/schedule-mail-g2-800.webp",
+        "public/blog-assets/schedule-mail-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "slides",
+      "prompt": "Wide 16:9 editorial photograph of a small bright classroom with a presentation screen showing only three bold colored geometric shapes without text, empty wooden chairs in foreground, adult presenter cropped at edge holding remote. Warm neutral interior with cobalt and orange accent. No words logos watermark, natural proportions.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/slides-g2-480.webp",
+        "public/blog-assets/slides-g2-800.webp",
+        "public/blog-assets/slides-g2-1200.webp"
+      ]
+    },
+    {
+      "key": "file-organize",
+      "prompt": "Wide 16:9 editorial photograph of an orderly home archive shelf, five neutral document boxes with blank rectangular labels, a portable hard drive and closed laptop on lower shelf, hand placing a blue folder in one box, beautiful side lighting. Topic organizing digital files. No text no logos watermark, realistic textures.",
+      "kind": "AI-generated conceptual editorial cover; not a product screenshot",
+      "files": [
+        "public/blog-assets/file-organize-g2-480.webp",
+        "public/blog-assets/file-organize-g2-800.webp",
+        "public/blog-assets/file-organize-g2-1200.webp"
+      ]
+    }
+  ],
+  "inlineIllustrations": "Original SVG workflow diagrams authored for each article; conceptual summaries, not application screenshots.",
+  "articles": [
+    {
+      "slug": "tr/windows-11-ekran-kaydi",
+      "words": 598,
+      "sources": [
+        {
+          "label": "Microsoft: Ekran Alıntısı Aracı",
+          "url": "https://support.microsoft.com/en-us/windows/apps/use-snipping-tool-to-capture-screenshots"
+        },
+        {
+          "label": "Microsoft: Ekran görüntüsü ve ekran kaydı",
+          "url": "https://www.microsoft.com/en-us/windows/learning-center/how-to-use-snipping-tool-on-windows-screenshots-shortcuts-and-screen-recordings"
+        }
+      ]
+    },
+    {
+      "slug": "tr/gmail-filtre-etiket-duzeni",
+      "words": 607,
+      "sources": [
+        {
+          "label": "Google: E-postaları filtrelemek için kurallar",
+          "url": "https://support.google.com/mail/answer/6579?hl=tr"
+        },
+        {
+          "label": "Google: Gmail gelen kutusunu düzenleme",
+          "url": "https://support.google.com/mail/answer/9259770?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "tr/google-docs-turkce-sesle-yazma",
+      "words": 604,
+      "sources": [
+        {
+          "label": "Google: Sesinizi kullanarak yazma ve düzenleme",
+          "url": "https://support.google.com/docs/answer/4492226?hl=tr"
+        }
+      ]
+    },
+    {
+      "slug": "tr/google-drive-buyuk-dosya-paylasma",
+      "words": 598,
+      "sources": [
+        {
+          "label": "Google: Drive dosyalarını paylaşma",
+          "url": "https://support.google.com/drive/answer/2494822?hl=tr"
+        },
+        {
+          "label": "Google: Genel erişim ve paylaşım izinleri",
+          "url": "https://support.google.com/drive/answer/16722399?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "tr/chrome-sekme-gruplari",
+      "words": 612,
+      "sources": [
+        {
+          "label": "Google: Chrome sekmelerini düzenleme",
+          "url": "https://support.google.com/chrome/answer/2391819?hl=tr"
+        }
+      ]
+    },
+    {
+      "slug": "en/zotero-beginner-research-library",
+      "words": 813,
+      "sources": [
+        {
+          "label": "Zotero: Quick start guide",
+          "url": "https://www.zotero.org/support/quick_start_guide"
+        },
+        {
+          "label": "Zotero: Collections and tags",
+          "url": "https://www.zotero.org/support/collections_and_tags"
+        }
+      ]
+    },
+    {
+      "slug": "en/audacity-clear-voice-recording",
+      "words": 802,
+      "sources": [
+        {
+          "label": "Audacity: Basic recording, editing and exporting",
+          "url": "https://manual.audacityteam.org/man/basic_recording_editing_and_exporting.html"
+        },
+        {
+          "label": "Audacity: Noise Reduction",
+          "url": "https://manual.audacityteam.org/man/noise_reduction.html"
+        }
+      ]
+    },
+    {
+      "slug": "en/stargazing-without-telescope",
+      "words": 822,
+      "sources": [
+        {
+          "label": "NASA: Skywatching FAQ",
+          "url": "https://science.nasa.gov/skywatching/faq/"
+        },
+        {
+          "label": "NASA: How to find good places to stargaze",
+          "url": "https://science.nasa.gov/solar-system/how-to-find-good-places-to-stargaze/"
+        },
+        {
+          "label": "NASA: Skywatching tips and guides",
+          "url": "https://science.nasa.gov/skywatching/tips-guides/"
+        }
+      ]
+    },
+    {
+      "slug": "en/google-sheets-task-tracker-dropdowns",
+      "words": 786,
+      "sources": [
+        {
+          "label": "Google Sheets: Create an in-cell dropdown list",
+          "url": "https://support.google.com/docs/answer/186103?hl=en"
+        },
+        {
+          "label": "Google Sheets: Add and use checkboxes",
+          "url": "https://support.google.com/docs/answer/7684717?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "en/project-gutenberg-first-ebook",
+      "words": 825,
+      "sources": [
+        {
+          "label": "Project Gutenberg: Reading options",
+          "url": "https://www.gutenberg.org/help/reading_options.html"
+        },
+        {
+          "label": "Project Gutenberg: Terms of use",
+          "url": "https://www.gutenberg.org/policy/terms_of_use.html"
+        }
+      ]
+    },
+    {
+      "slug": "google-keep-shared-shopping-list-urdu",
+      "words": 774,
+      "sources": [
+        {
+          "label": "Google Keep: فہرست بنانا",
+          "url": "https://support.google.com/keep/answer/6395451?co=GENIE.Platform%3DAndroid&hl=en"
+        },
+        {
+          "label": "Google Keep: نوٹ اور فہرست شیئر کرنا",
+          "url": "https://support.google.com/keep/answer/6101196?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "youtube-study-notes-urdu",
+      "words": 735,
+      "sources": [
+        {
+          "label": "YouTube: ویڈیو کی رفتار بدلنا",
+          "url": "https://support.google.com/youtube/answer/7509567?hl=en"
+        },
+        {
+          "label": "YouTube: ٹرانسکرپٹ دیکھنا",
+          "url": "https://support.google.com/youtube/answer/15930243?hl=en"
+        },
+        {
+          "label": "YouTube: سب ٹائٹلز کی ترتیبات",
+          "url": "https://support.google.com/youtube/answer/100078?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "android-focus-mode-study-urdu",
+      "words": 745,
+      "sources": [
+        {
+          "label": "Google Android: Digital Wellbeing کا استعمال",
+          "url": "https://support.google.com/android/answer/9346420?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "google-translate-offline-travel-urdu",
+      "words": 730,
+      "sources": [
+        {
+          "label": "Google Translate: آف لائن زبانیں ڈاؤن لوڈ کرنا",
+          "url": "https://support.google.com/translate/answer/6142473?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "google-photos-family-album-urdu",
+      "words": 761,
+      "sources": [
+        {
+          "label": "Google Photos: تصاویر اور البم شیئر کرنا",
+          "url": "https://support.google.com/photos/answer/6131416?hl=en"
+        },
+        {
+          "label": "Google Photos: مشترکہ البم کی رازداری",
+          "url": "https://support.google.com/photos/answer/6280921?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "bn/google-docs-simple-cv",
+      "words": 625,
+      "sources": [
+        {
+          "label": "Google Docs: টেমপ্লেট ব্যবহার",
+          "url": "https://support.google.com/docs/answer/148833?hl=en"
+        },
+        {
+          "label": "Google Docs: ফাইল ডাউনলোড",
+          "url": "https://support.google.com/docs/answer/49114?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "bn/google-forms-small-survey",
+      "words": 618,
+      "sources": [
+        {
+          "label": "Google Forms: প্রশ্নের ধরন",
+          "url": "https://support.google.com/docs/answer/7322334?hl=en"
+        },
+        {
+          "label": "Google Forms: প্রকাশ ও উত্তরদাতাদের সঙ্গে শেয়ার",
+          "url": "https://support.google.com/docs/answer/2839588?hl=en"
+        },
+        {
+          "label": "Google Forms: উত্তর দেখা ও পরিচালনা",
+          "url": "https://support.google.com/docs/answer/139706?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "bn/gmail-schedule-send-bangla",
+      "words": 586,
+      "sources": [
+        {
+          "label": "Gmail: নির্দিষ্ট সময়ে ই-মেইল পাঠানো",
+          "url": "https://support.google.com/mail/answer/9214606?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "bn/google-slides-readable-presentation",
+      "words": 584,
+      "sources": [
+        {
+          "label": "Google: নথি ও প্রেজেন্টেশন আরও সহজপ্রাপ্য করা",
+          "url": "https://support.google.com/docs/answer/6199477?hl=en"
+        }
+      ]
+    },
+    {
+      "slug": "bn/digital-file-naming-folders",
+      "words": 602,
+      "sources": [
+        {
+          "label": "Google Drive: ফাইল সাজানোর নির্দেশনা",
+          "url": "https://support.google.com/drive/answer/2375091?hl=en"
+        }
+      ]
+    }
+  ]
+}

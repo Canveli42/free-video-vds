@@ -18,6 +18,8 @@ function trackProfileClick(profileId: string) {
   void fetch('/api/profile-click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
 }
 export default function Gallery({ initial, initialError, blogMode = 'hidden', blogSlug, blogLanguage = 'ur' }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogSlug?: string; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn' }) {
+  const isBlogPage = blogMode === 'article' || blogMode === 'listing';
+  const blogHomeLabel = ({tr:'Ana sayfa',en:'Home',ur:'ہوم',bn:'হোম'})[blogLanguage];
   const [data, setData] = useState(initial);
   const [cards, setCards] = useState(initial?.profiles.filter(p => p.visible) ?? []);
   const [error, setError] = useState(initialError);
@@ -51,6 +53,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   }, []);
   useEffect(() => { document.documentElement.lang = blogMode === 'article' || blogMode === 'listing' ? blogLanguage : language; }, [language, blogMode, blogLanguage]);
   useEffect(() => {
+    if (isBlogPage) return;
     let active = true, loading = false, lastSlot = Math.floor(Date.now() / SHUFFLE_INTERVAL), boundaryTimer = 0;
     const slotNow = () => Math.floor(Date.now() / SHUFFLE_INTERVAL);
     const syncOrder = (profiles: Profile[], slot = slotNow()) => {
@@ -79,21 +82,21 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     if (initial) syncOrder(initial.profiles); else void refresh();
     scheduleBoundary();
     return () => { active = false; clearInterval(poll); clearTimeout(boundaryTimer); document.removeEventListener('visibilitychange', onVisible); };
-  }, []);
+  }, [isBlogPage]);
   // Page titles are rendered by the server, consistently with canonical and social metadata.
   return <>
-    <div className="site-page" lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
+    <div className={`site-page${isBlogPage ? ' site-page-blog' : ''}`} lang={isBlogPage ? blogLanguage : language} dir={isBlogPage ? (blogLanguage === 'ur' ? 'rtl' : 'ltr') : direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
     <header className="site-header">
       <div className="site-toolbar">
         <a className="site-brand" href="/" aria-label="Free Video Chat Live — Home" dir="ltr">
           <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
           <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
         </a>
-      <label className="language-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><span className="visually-hidden">{ui.language}</span><select aria-label={ui.language} value={language} onChange={e => { const next = e.target.value as LanguageId; setLanguage(next); try { localStorage.setItem('cas_site_language', next); } catch { /* Language still changes for this visit. */ } }}>{languages.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select><span className="language-chevron" aria-hidden="true">⌄</span></label>
+      <>{isBlogPage ? <a className="blog-home-link" href="/">{blogHomeLabel}</a> : <label className="language-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><span className="visually-hidden">{ui.language}</span><select aria-label={ui.language} value={language} onChange={e => { const next = e.target.value as LanguageId; setLanguage(next); try { localStorage.setItem('cas_site_language', next); } catch { /* Language still changes for this visit. */ } }}>{languages.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select><span className="language-chevron" aria-hidden="true">⌄</span></label>}</>
       </div>
-      <div className="site-title"><FireIcon side="left"/>{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}<FireIcon side="right"/></div><p>{subtitleText}</p>
+      {!isBlogPage && <><div className="site-title"><FireIcon side="left"/>{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}<FireIcon side="right"/></div><p>{subtitleText}</p></>}
     </header>
-    {error && <p className="status error" role="status">{ui.error}</p>}
+    {!isBlogPage && <>{error && <p className="status error" role="status">{ui.error}</p>}
     {!data && !error && <p className="gallery-message">{ui.loading}</p>}
     {data && cards.length === 0 && <p className="gallery-message">{ui.empty}</p>}
     <main className="gallery" aria-label={copy.portfolio} style={{ backgroundColor: data?.settings.frameColor || '#d21025', borderColor: data?.settings.frameColor || '#d21025' }}>{cards.map((profile, index) => {
@@ -104,19 +107,19 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         {isOffline ? <><img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async"/><span className="offline-label">{offlineLabel[language]}</span></> : <img {...imgAttrs(profile.photo, '33vw', 7 / 6)} loading={index < 3 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} style={{ animationDelay: `${index * 0.3}s` }} alt={profile.title || ui.photoMissing}/>}
         {!isOffline && <span className={`overlay${showClick ? ' click-mode' : ''}`}>{showClick ? <span className="click-label" style={{ animationDelay: `${index * 0.3}s` }}>{copy.click}</span> : <span className={`whatsapp-label${language === 'en' ? '' : ' whatsapp-label-translated'}`} style={{ animationDelay: `${index * 0.3}s` }}>{whatsappLabel[language]}<WhatsAppIcon/></span>}</span>}
       </Tag>;
-    })}{cards.length > 0 && Array.from({ length: (3 - cards.length % 3) % 3 }, (_, index) => <div className="profile profile-offline" key={`offline-${index}`} aria-hidden="true"><img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async"/><span className="offline-label">{offlineLabel[language]}</span></div>)}</main>
-    <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage}/>
-    <section className="reader-note" aria-labelledby="reader-note-title">
+    })}{cards.length > 0 && Array.from({ length: (3 - cards.length % 3) % 3 }, (_, index) => <div className="profile profile-offline" key={`offline-${index}`} aria-hidden="true"><img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async"/><span className="offline-label">{offlineLabel[language]}</span></div>)}</main></>}
+    {isBlogPage ? <main className="blog-main"><BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage}/></main> : <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage}/>}
+    {!isBlogPage && <section className="reader-note" aria-labelledby="reader-note-title">
       <h2 id="reader-note-title">{copy.pleaseRead}</h2>
       <p>{copy.note}</p>
-    </section>
+    </section>}
     {data?.settings.adImage && <div className="ad-slot" aria-label={ui.adSpace}>
       <span className="ad-badge">{copy.ads}</span>
       {data.settings.adImage && <a className="ad-image-link" href={destination(data.settings.adLink) || undefined} target={data.settings.adLink ? '_blank' : undefined} rel={data.settings.adLink ? 'sponsored nofollow noopener noreferrer' : undefined} referrerPolicy="no-referrer" aria-label={data.settings.adLink ? ui.openAd : ui.adSpace}>
         <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio)} alt={ui.adSpace} loading="lazy" decoding="async"/>
       </a>}
     </div>}
-    <footer className="site-footer"><span>{titleText}</span><a className="site-footer-blog-link" href="/blog/" lang="ur">اردو بلاگ</a><a className="site-footer-blog-link" href="/blog/en/" lang="en">English blog</a><a className="site-footer-blog-link" href="/blog/tr/" lang="tr">Türkçe blog</a><a className="site-footer-blog-link" href="/blog/bn/" lang="bn">বাংলা ব্লগ</a></footer>
+    <footer className="site-footer"><span>{isBlogPage ? 'Free Video Chat Live' : titleText}</span><a className="site-footer-blog-link" href="/blog/" lang="ur">اردو بلاگ</a><a className="site-footer-blog-link" href="/blog/en/" lang="en">English blog</a><a className="site-footer-blog-link" href="/blog/tr/" lang="tr">Türkçe blog</a><a className="site-footer-blog-link" href="/blog/bn/" lang="bn">বাংলা ব্লগ</a></footer>
     <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>
     </div>
   </>;
