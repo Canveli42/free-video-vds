@@ -19,6 +19,7 @@ const sign=v=>createHmac('sha256',key).update(v).digest('hex');
 const safeEqual=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
 app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(compression({threshold:1024}));
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY'});if(req.path.startsWith('/casper')||req.path.startsWith('/api/'))res.set('Cache-Control','no-store');if(req.path.startsWith('/casper')||req.path.startsWith('/api/casper'))res.set('X-Robots-Tag','noindex, nofollow');next()});
+app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+new URL(publicOrigin).hostname.toLowerCase())return res.redirect(301,publicOrigin+req.originalUrl);next()});
 app.use(express.json({limit:'32kb'}));
 for(const name of ['favicon.svg','favicon.ico','favicon-32.png','apple-touch-icon.png']) app.get('/'+name,(_req,res)=>res.sendFile(resolve('public',name),{maxAge:'1d'}));
 app.use('/assets',express.static(resolve('dist'),{index:false,maxAge:'1h'}));
