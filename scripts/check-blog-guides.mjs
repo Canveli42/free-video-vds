@@ -26,7 +26,7 @@ const canonicalBase='https://freevideochatlive.com';
 const titles=new Set();
 for(const p of blogPosts){
   const path='/blog/'+p.slug+'/';const r=await fetch(base+path);assert.equal(r.status,200,path);const html=await r.text();
-  assert.equal((html.match(/<h1[ >]/g)||[]).length,1,path); assert(!html.includes('class="gallery"'),path); assert(html.includes('class="blog-main"'),path);
+  assert.equal((html.match(/<h1[ >]/g)||[]).length,1,path); assert(html.includes('class="gallery"'),path); assert(html.indexOf('class="gallery"') < html.indexOf('id="blog-heading"'),path);
   assert(html.includes('rel="canonical" href="'+canonicalBase+path+'"'),path);
   assert(!html.includes('content="noindex'),path);
   const title=html.match(/<title>(.*?)<\/title>/)?.[1];assert(title&&!titles.has(title),path);titles.add(title);
