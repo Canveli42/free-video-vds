@@ -80,7 +80,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     scheduleBoundary();
     return () => { active = false; clearInterval(poll); clearTimeout(boundaryTimer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
-  useEffect(() => { if (tabTitle) document.title = tabTitle; }, [tabTitle]);
+  // Page titles are rendered by the server, consistently with canonical and social metadata.
   return <>
     <div className="site-page" lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
     <header className="site-header">
