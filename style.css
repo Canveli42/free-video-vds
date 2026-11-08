@@ -72,3 +72,7 @@
 .blog-inline-figure figcaption{font-size:16px;line-height:1.8;color:#34434b;margin-top:12px;overflow-wrap:anywhere}
 @media(max-width:520px){.blog-inline-figure{padding:10px;margin:24px 0}.blog-inline-figure figcaption{font-size:15px}}
 
+
+/* Saved contact destinations stay readable in the two-column mobile manager. */
+.profile-tab .profile-tab-contact{display:block;width:100%;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal;font-size:11px;line-height:1.45;font-weight:500;color:#cbd5e1;text-align:left;font-variant-numeric:tabular-nums}
+.profile-tab .profile-tab-contact.is-empty{color:#888;font-style:italic}

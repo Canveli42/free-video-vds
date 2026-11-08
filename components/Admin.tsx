@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { GalleryData, Profile } from './Gallery';
 import { profileDestination } from '../lib/profile-link';
+function contactLabel(value: string): string {
+  const raw = value.trim();
+  if (!raw) return 'Bağlantı eklenmedi';
+  try {
+    const url = new URL(profileDestination(raw));
+    const phone = url.hostname === 'wa.me' ? url.pathname.slice(1) :
+      ['api.whatsapp.com', 'web.whatsapp.com'].includes(url.hostname) && url.pathname === '/send' ? url.searchParams.get('phone') : null;
+    if (phone && /^\+?\d{10,15}$/.test(phone)) return `+${phone.replace(/^\+/, '')}`;
+  } catch { /* Show the saved value even if it is a legacy address. */ }
+  return raw;
+}
 const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
 const MAX_PHOTO_SIDE = 1600;
 async function preparePhoto(file: File): Promise<{ file: File; ratio: number }> {
@@ -43,14 +54,14 @@ async function manage(body: Record<string, unknown>) {
 }
 type VisitorMetrics = { last30Minutes: number; yesterday: number; today: number; activeNow: number; asOf: string; lastRecordedAt?: string | null };
 type ProfileClickStats = { today: Record<string, number>; yesterday: Record<string, number>; asOf: string };
-function Editor({ profile, defaultActionType, removed, notice }: { profile: Profile; defaultActionType: 'click' | 'whatsapp'; removed: (id: string) => void; notice: (message: string) => void }) {
+function Editor({ profile, defaultActionType, removed, saved, notice }: { profile: Profile; defaultActionType: 'click' | 'whatsapp'; removed: (id: string) => void; saved: (profile: Profile) => void; notice: (message: string) => void }) {
   const [draft, setDraft] = useState(profile), [busy, setBusy] = useState(false), [error, setError] = useState(''), [dirty, setDirty] = useState(false);
   let destinationPreview = '';
   try { destinationPreview = profileDestination(draft.link); } catch { /* the field shows its validation hint on save */ }
   const change = (part: Partial<Profile>) => { setDraft(old => ({ ...old, ...part })); setDirty(true); };
   return <article className="editor"><div className="editor-preview">{draft.photo ? <img src={draft.photo} alt={draft.title || 'Profil önizlemesi'}/> : <span>Fotoğraf seçilmedi</span>}</div><form className="editor-fields" onSubmit={async e => {
     e.preventDefault(); setBusy(true); setError('');
-    try { await manage({ action: 'save', id: draft._id, title: draft.title, photo: draft.photo, link: draft.link, order: draft.order, visible: draft.visible, actionType: draft.actionType ?? defaultActionType }); setDirty(false); notice('Profil kaydedildi.'); }
+    try { await manage({ action: 'save', id: draft._id, title: draft.title, photo: draft.photo, link: draft.link, order: draft.order, visible: draft.visible, actionType: draft.actionType ?? defaultActionType }); saved({ ...draft, link: profileDestination(draft.link), actionType: draft.actionType ?? defaultActionType }); setDirty(false); notice('Profil kaydedildi.'); }
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }}>
     <label className="field">Kartta görünecek seçenek<select value={draft.actionType ?? defaultActionType} onChange={e => change({ actionType: e.target.value as 'click' | 'whatsapp' })}><option value="whatsapp">WhatsApp simgesi</option><option value="click">Click yazısı</option></select></label>
@@ -184,10 +195,10 @@ export default function Admin({ initial }: { initial: GalleryData }) {
             className={`profile-tab${profile._id === activeProfileId ? ' active' : ''}`}
             aria-pressed={profile._id === activeProfileId}
             onClick={() => { setActiveProfileId(profile._id); setError(''); }}
-          ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Bugün ve dün alınan profil bağlantısı tıklamaları"><small>Bugün: {clickStats?.today[profile._id] ?? '—'}</small><small>Dün: {clickStats?.yesterday[profile._id] ?? '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small></button>)}
+          ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Bugün ve dün alınan profil bağlantısı tıklamaları"><small>Bugün: {clickStats?.today[profile._id] ?? '—'}</small><small>Dün: {clickStats?.yesterday[profile._id] ?? '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small><small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small></button>)}
         </div>
         {activeProfile
-          ? <Editor key={activeProfile._id} profile={activeProfile} defaultActionType={useClick ? 'click' : 'whatsapp'} removed={removeProfile} notice={setNotice}/>
+          ? <Editor key={activeProfile._id} profile={activeProfile} defaultActionType={useClick ? 'click' : 'whatsapp'} removed={removeProfile} saved={updated => setProfiles(old => old.map(item => item._id === updated._id ? updated : item))} notice={setNotice}/>
           : <p className="empty">Henüz profil yok. Başlamak için “Yeni profil ekle” düğmesine bas.</p>}
       </section>
 
@@ -231,3 +242,4 @@ export default function Admin({ initial }: { initial: GalleryData }) {
     </main>
   </>;
 }
+
