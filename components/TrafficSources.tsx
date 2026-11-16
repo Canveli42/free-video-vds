@@ -1,0 +1,14 @@
+import {useEffect,useState} from 'react';
+type Report={rows:{source:string;label:string;count:number}[];total:number;start:string;end:string;startedAt:string};
+export default function TrafficSources(){
+ const [range,setRange]=useState('today'),[data,setData]=useState<Report|null>(null),[error,setError]=useState('');
+ useEffect(()=>{let stopped=false,busy=false;const controller=new AbortController();setData(null);setError('');
+ async function refresh(){if(busy||document.visibilityState==='hidden')return;busy=true;try{const r=await fetch('/api/casper/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'trafficSources',range}),signal:controller.signal});if(!r.ok)throw Error(r.status===401?'Oturum sona erdi. Yeniden giriş yap.':'Trafik bilgileri alınamadı.');const next=await r.json();if(!stopped){setData(next);setError('')}}catch(e){if(!stopped)setError((e as Error).message)}finally{busy=false}}
+ void refresh();const timer=window.setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);return()=>{stopped=true;controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh)};
+ },[range]);
+ return <section className="traffic-panel" aria-labelledby="traffic-title"><div className="traffic-heading"><div><h2 id="traffic-title">Ziyaretçiler nereden geliyor?</h2><p>Google, sosyal medya ve diğer trafik kaynakları</p></div><div className="traffic-ranges" aria-label="Tarih aralığı">{[['today','Bugün'],['yesterday','Dün'],['7d','Son 7 gün']].map(([key,label])=><button key={key} type="button" aria-pressed={range===key} onClick={()=>setRange(key)}>{label}</button>)}</div></div>
+ {error&&<p role="alert" className="error">{error}</p>}
+ {!data&&!error&&<p>Kaynaklar yükleniyor…</p>}
+ {data&&<><p className="traffic-total"><strong>{data.total.toLocaleString('tr-TR')}</strong> ziyaretçi-gün <span>{data.start} — {data.end}</span></p>{data.rows.length?data.rows.map(row=><div className="traffic-row" key={row.source}><div><span>{row.label}</span><strong>{row.count.toLocaleString('tr-TR')} <small>%{Math.round(row.count/data.total*100)}</small></strong></div><div className="traffic-bar"><span style={{width:`${row.count/data.total*100}%`}}/></div></div>):<p>Bu tarih aralığında henüz kaynak kaydı yok.</p>}<p className="traffic-note">Ölçüm başlangıcı: {new Date(data.startedAt).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}. Önceki ziyaretlerin kaynakları geriye dönük hesaplanmaz.</p></>}
+ <p className="traffic-note">Aynı tarayıcı her Türkiye takvim gününde bir kez, ilk kaydedilen giriş kaynağıyla sayılır. Son 7 gün toplamında aynı kişi farklı günlerde yeniden sayılabilir. Kaynak bilgisi paylaşılmayan girişler “Doğrudan / bilinmeyen” görünür. Veriler yönlendiren site ve kampanya etiketlerine dayanır; kimlik veya arama kelimesi göstermez. 30 saniyede bir yenilenir.</p></section>
+}

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 function randomId() { if (typeof crypto.randomUUID === 'function') return crypto.randomUUID(); const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`; }
 
 const STORAGE_KEY = 'cas_visitor_id_v1';
-const LAST_SUCCESS_KEY = 'cas_visitor_seen_v2';
+const LAST_SUCCESS_KEY = 'cas_visitor_seen_v3';
 const INTERVAL = 180_000;
 function visitorId() {
   try {
@@ -18,6 +18,9 @@ function visitorId() {
 export default function VisitorTracker() {
   useEffect(() => {
     const id = visitorId();
+    const params = new URLSearchParams(window.location.search);
+    let referrer = ''; try { referrer = new URL(document.referrer).origin; } catch {}
+    const acquisition = { referrer, source: (params.get('utm_source') || '').slice(0,256), medium: (params.get('utm_medium') || '').slice(0,256), googleAd: params.has('gclid') || params.has('gbraid') || params.has('wbraid') };
     let busy = false, stopped = false, timer = 0, failures = 0, lastSuccess = 0;
     const schedule = (delay: number) => {
       window.clearTimeout(timer);
@@ -37,7 +40,7 @@ export default function VisitorTracker() {
         const response = await fetch('/api/visitor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ visitorId: id }),
+          body: JSON.stringify({ visitorId: id, acquisition }),
           signal: controller.signal
         });
         if (!response.ok) throw new Error('Visit not saved');
@@ -59,3 +62,4 @@ export default function VisitorTracker() {
   }, []);
   return null;
 }
+

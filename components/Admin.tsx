@@ -1,3 +1,4 @@
+import TrafficSources from './TrafficSources';
 import { useEffect, useState } from 'react';
 import type { GalleryData, Profile } from './Gallery';
 import { profileDestination } from '../lib/profile-link';
@@ -239,6 +240,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
           <button className="button primary" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Site ayarlarını kaydet'}</button>
         </form>
       </details>
+      <TrafficSources/>
     </main>
   </>;
 }
