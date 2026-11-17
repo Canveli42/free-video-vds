@@ -31,6 +31,8 @@ jobs:
           node scripts/prepare-blog-images.mjs
           npm run build
           node --check server.mjs
+          npm test
+          python3 deploy/backup_test.py
 
       - name: Check deployment key
         id: deploy-config
@@ -69,3 +71,4 @@ jobs:
             ./ freevideo-deploy@185.246.113.202:/opt/free-video/
           ssh -i "$HOME/.ssh/id_ed25519" freevideo-deploy@185.246.113.202 \
             'cd /opt/free-video && npm ci --omit=dev && sudo -n /usr/bin/systemctl restart free-video'
+
