@@ -18,6 +18,7 @@ test('compaction rollback retains detail if archiving fails',()=>{
 });
 test('production metrics preserve results and use date/recent indexes',async()=>{
  const dir=mkdtempSync(tmpdir()+'/perf-db-');process.env.DATA_DIR=dir;
+ const seedDb=new DatabaseSync(dir+'/site.sqlite');seedDb.exec('CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL)');seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('settings','settings',JSON.stringify({title:'Preview',subtitle:'Preview',pageTitle:'Preview',backgroundColor:'#ffffff',textColor:'#111111',frameColor:'#eeeeee',useClick:true,adImage:'',adImageRatio:1,adLink:''}));seedDb.close();
  const {db,metrics,dayKey,previousDay}=await import('./storage.mjs');try{
  const now=Date.now(),today=dayKey(now);for(const [id,day,seen] of [['one',today,now],['two',today,now-600000],['old',previousDay(today),now-86400000]])db.prepare('INSERT INTO visitors VALUES(?,?,?)').run(id,day,seen);
  const m=metrics();assert.equal(m.today,2);assert.equal(m.yesterday,1);assert.equal(m.activeNow,1);assert.equal(m.last30Minutes,2);
