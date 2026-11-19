@@ -1,3 +1,4 @@
+import {setupUploadMaintenance,cleanUploads,protectUpload} from './upload-maintenance.mjs';
 import {setupMaintenance,compactHistory} from './maintenance.mjs';
 import {setupTraffic,recordSource,sourceReport} from './traffic.mjs';
 import express from 'express';
@@ -12,6 +13,7 @@ import {db,get,put,gallery,dayKey,metrics,clickStats,dataDir} from './storage.mj
 import {render,findBlogPost,blogPosts,profileDestination} from './dist/render.mjs';
 setupTraffic(db);
 setupMaintenance(db);
+setupUploadMaintenance(db);
 const argValue=(flag)=>{const i=process.argv.indexOf(flag);return i<0?undefined:process.argv[i+1]};
 const app=express(),port=Number(process.env.PORT||argValue('--port')||3000),host=process.env.HOST||argValue('--host')||'127.0.0.1';
 const publicOrigin=process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN).origin:null;
@@ -45,12 +47,12 @@ app.post('/api/casper/login',origin,async(req,res)=>{const ip=req.ip,now=Date.no
 try{const {username,password,botToken,botAnswer,website}=req.body;if(typeof password!=='string'||password.length>128||typeof username!=='string'||username.length>64||website)throw Error();if(typeof botToken!=='string'||botToken.length>1000)throw Error();const [payload,sig]=botToken.split('.');if(!sig||!safeEqual(sign(payload),sig))throw Error();const c=JSON.parse(Buffer.from(payload,'base64url').toString());if(c.expires<now||c.expires>now+300000||String(c.a+c.b)!==String(botAnswer))throw Error();const cfg=get('auth');if(!cfg)return res.status(503).json({error:'Yönetici hesabı henüz kurulmadı.'});const derived=await promisify(scrypt)(password,cfg.salt,64);if(username!==cfg.username||!safeEqual(derived.toString('hex'),cfg.hash))throw Error();const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?)').run(hash(token),now+2592000000);res.cookie('cas_admin',token,{httpOnly:true,secure:publicOrigin?.startsWith('https:')||false,sameSite:'lax',path:'/',maxAge:2592000000});res.json({ok:true})}catch{res.status(401).json({error:'Giriş bilgileri veya doğrulama hatalı.'})}});
 app.post('/api/casper/logout',origin,(req,res)=>{db.prepare('DELETE FROM sessions WHERE token=?').run(hash(cookie(req)));res.clearCookie('cas_admin',{path:'/'});res.json({ok:true})});
 const string=(v,max=200)=>{if(typeof v!=='string'||v.length>max)throw Error('Alan uzunluğunu kontrol edin.');return v.trim()};
-const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');return v};
+const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');if(v.startsWith('/uploads/'))protectUpload(db,v);return v};
 app.post('/api/casper/manage',origin,auth,(req,res)=>{try{const b=req.body;if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey()));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json(clickStats());if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
 if(b.action==='add'){if(!['click','whatsapp'].includes(b.actionType))throw Error('Kart seçeneği geçersiz.');const id=crypto.randomUUID();put(id,'profile',{_id:id,title:'Yeni profil',photo:'',link:'',order:Date.now(),visible:true,actionType:b.actionType});return res.json({ok:true,id})}
 if(typeof b.id!=='string'||!get(b.id)||!gallery().profiles.some(p=>p._id===b.id))return res.status(404).json({error:'Profil bulunamadı.'});if(b.action==='delete'){db.prepare("DELETE FROM records WHERE id=? AND kind='profile'").run(b.id);return res.json({ok:true})}if(b.action!=='save')throw Error('İşlem geçersiz.');if(!['click','whatsapp'].includes(b.actionType)||typeof b.visible!=='boolean'||!Number.isFinite(b.order)||b.order<0||b.order>1e15)throw Error('Profil bilgileri geçersiz.');put(b.id,'profile',{...get(b.id),title:string(b.title,150),photo:photo(b.photo),link:profileDestination(string(b.link,2048)),order:b.order,visible:b.visible,actionType:b.actionType});res.json({ok:true})}catch(e){res.status(400).json({error:e.message})}});
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:6*1024*1024,files:1,fields:0}});
-app.post('/api/casper/upload',origin,auth,upload.single('photo'),async(req,res,next)=>{try{if(!req.file)throw Error('Fotoğraf seçin.');const buffer=await sharp(req.file.buffer,{limitInputPixels:40000000,animated:false}).rotate().resize(1600,1600,{fit:'inside',withoutEnlargement:true}).webp({quality:85}).toBuffer();const name=hash(buffer)+'.webp';if(!existsSync(resolve(uploadDir,name)))writeFileSync(resolve(uploadDir,name),buffer,{mode:0o640,flag:'wx'});res.json({url:'/uploads/'+name})}catch{res.status(400).json({error:'JPG, PNG veya WebP fotoğraf seçin.'})}});
+app.post('/api/casper/upload',origin,auth,upload.single('photo'),async(req,res,next)=>{try{if(!req.file)throw Error('Fotoğraf seçin.');const buffer=await sharp(req.file.buffer,{limitInputPixels:40000000,animated:false}).rotate().resize(1600,1600,{fit:'inside',withoutEnlargement:true}).webp({quality:85}).toBuffer();const name=hash(buffer)+'.webp';if(!existsSync(resolve(uploadDir,name)))writeFileSync(resolve(uploadDir,name),buffer,{mode:0o640,flag:'wx'});protectUpload(db,'/uploads/'+name);res.json({url:'/uploads/'+name})}catch{res.status(400).json({error:'JPG, PNG veya WebP fotoğraf seçin.'})}});
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 app.use((req,res,next)=>{const legacy={'/blog/student-study-routine-pakistan':'/blog/profile-se-raabta-safety-guide/','/blog/healthy-screen-bedtime-routine':'/blog/mobile-video-chat-troubleshooting/'};const old=legacy[req.path.replace(/\/$/,'')];if(old)return res.redirect(301,old);if(/^\/blog(?:\/(?:en|tr|bn))?$/.test(req.path))return res.redirect(301,req.path+'/');if(/^\/blog\/(?:(?:en|tr|bn)\/)?[^/]+$/.test(req.path)&&!req.path.endsWith('/'))return res.redirect(301,req.path+'/'+(req.url.includes('?')?req.url.slice(req.url.indexOf('?')):''));next()});
 app.get('/robots.txt',(req,res)=>res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /casper\nSitemap: ${publicOrigin||'http://'+req.headers.host}/sitemap.xml\n`));
@@ -63,7 +65,16 @@ const server=app.listen(port,host,()=>console.log(`Site hazır: http://${host}:$
 setInterval(()=>{const now=Date.now();db.prepare('DELETE FROM sessions WHERE expires<?').run(now);db.prepare('DELETE FROM attempts WHERE expires<?').run(now)},3600000).unref();
 // Work is capped per tick; never compact a whole historical database in one request.
 setInterval(()=>{try{compactHistory(db,dayKey())}catch(e){console.error('History maintenance failed',e.message)}},3600000).unref();
-process.on('SIGTERM',()=>server.close(()=>{db.close();process.exit(0)}));
+// Required static sources must all be readable; failure disables deletion for this tick.
+let uploadCleanupTask=null;
+function maintainUploads(){
+ if(uploadCleanupTask)return uploadCleanupTask;
+ uploadCleanupTask=(async()=>{try{const extra=[blogPosts,...['dist/render.mjs','dist/client.js','dist/style.css','server.mjs'].map(p=>readFileSync(resolve(p),'utf8'))];console.log('Upload maintenance',JSON.stringify(await cleanUploads({db,dataDir,extra})))}catch(e){console.error('Upload maintenance skipped',e.message)}})().finally(()=>{uploadCleanupTask=null});
+ return uploadCleanupTask;
+}
+setTimeout(maintainUploads,60000).unref();
+setInterval(maintainUploads,3600000).unref();
+process.on('SIGTERM',()=>server.close(async()=>{await uploadCleanupTask;db.close();process.exit(0)}));
 
 
 

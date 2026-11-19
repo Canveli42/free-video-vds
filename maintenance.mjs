@@ -1,10 +1,10 @@
-// Bounded daily compaction: retain recent detail and preserve older daily totals.
+// Retain today and the previous two Istanbul calendar days; archive older daily totals.
 export function setupMaintenance(db) {
  db.exec(`CREATE TABLE IF NOT EXISTS visitor_daily_archive(day TEXT PRIMARY KEY,total INTEGER NOT NULL,last_seen INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS source_daily_archive(day TEXT NOT NULL,source TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,source));`);
 }
 export function compactHistory(db,today,limit=1000) {
- const cutoff=new Date(Date.parse(today+'T12:00:00Z')-365*86400000).toISOString().slice(0,10);
+ const cutoff=new Date(Date.parse(today+'T12:00:00Z')-2*86400000).toISOString().slice(0,10);
  db.exec('BEGIN IMMEDIATE');
  try {
   const visitors=db.prepare('SELECT rowid,day,last_seen FROM visitors WHERE day<? ORDER BY day LIMIT ?').all(cutoff,limit);

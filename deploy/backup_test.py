@@ -12,7 +12,11 @@ class SnapshotTest(unittest.TestCase):
   with tempfile.TemporaryDirectory() as root:
    source=Path(root)/'data';source.mkdir();(source/'uploads').mkdir();photo=source/'uploads'/'photo.webp';photo.write_bytes(b'original')
    with sqlite3.connect(source/'site.sqlite') as db:db.execute('CREATE TABLE settings(value)');db.execute("INSERT INTO settings VALUES('first')")
-   dest=Path(root)/'backup';first=backup.snapshot(source,dest);second=backup.snapshot(source,dest)
+   dest=Path(root)/'backup'
+   (source/'.media-maintenance-lock').mkdir()
+   with self.assertRaises(FileExistsError):backup.snapshot(source,dest)
+   (source/'.media-maintenance-lock').rmdir()
+   first=backup.snapshot(source,dest);second=backup.snapshot(source,dest)
    self.assertEqual((first/'uploads/photo.webp').stat().st_ino,(second/'uploads/photo.webp').stat().st_ino)
    self.assertNotEqual(photo.stat().st_ino,(first/'uploads/photo.webp').stat().st_ino)
    photo.write_bytes(b'changed!');third=backup.snapshot(source,dest)

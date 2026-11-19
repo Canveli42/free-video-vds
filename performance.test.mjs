@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {setupMaintenance,compactHistory} from './maintenance.mjs';
-import {setupTraffic} from './traffic.mjs';
+import {setupTraffic,sourceReport} from './traffic.mjs';
 test('bounded compaction preserves daily totals, recent visitors, and is repeat-safe',()=>{
  const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE visitors(id TEXT,day TEXT,last_seen INTEGER,PRIMARY KEY(id,day))');setupTraffic(db);setupMaintenance(db);
  for(let i=0;i<3;i++){db.prepare('INSERT INTO visitors VALUES(?,?,?)').run('v'+i,'2024-01-01',i+100);db.prepare('INSERT INTO traffic_sources VALUES(?,?,?,?)').run('v'+i,'2024-01-01','google',i+100)}
@@ -28,4 +28,17 @@ test('production metrics preserve results and use date/recent indexes',async()=>
 });
 test('request templates use release-level asset versions',()=>{
  const code=readFileSync('server.mjs','utf8');assert.equal((code.match(/readFileSync\(resolve\('dist\/client.js'\)\)/g)||[]).length,1);assert(code.indexOf('const assetVersions=')<code.indexOf("app.get('/api/gallery'"));assert(code.includes('${assetVersions.js}'));assert(code.includes('${assetVersions.css}'));
+});
+
+test('three-day retention keeps today/yesterday and seven-day source reports unchanged across partial compaction',()=>{
+ const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE visitors(id TEXT,day TEXT,last_seen INTEGER,PRIMARY KEY(id,day))');setupTraffic(db);setupMaintenance(db);
+ for(const day of ['2026-11-10','2026-11-13','2026-11-15','2026-11-16','2026-11-17','2026-11-18','2026-11-19'])for(let i=0;i<3;i++){
+ db.prepare('INSERT INTO visitors VALUES(?,?,?)').run('v'+i,day,100);
+ db.prepare('INSERT INTO traffic_sources VALUES(?,?,?,?)').run('v'+i,day,i===0?'google':'direct',100);
+ }
+ const before=sourceReport(db,'7d','2026-11-19');
+ for(let i=0;i<12;i++){compactHistory(db,'2026-11-19',2);assert.deepEqual(sourceReport(db,'7d','2026-11-19'),before)}
+ assert.deepEqual(db.prepare('SELECT DISTINCT day FROM visitors ORDER BY day').all().map(r=>r.day),['2026-11-17','2026-11-18','2026-11-19']);
+ assert.equal(sourceReport(db,'yesterday','2026-11-19').total,3);assert.equal(sourceReport(db,'today','2026-11-19').total,3);
+ assert.equal(db.prepare('SELECT SUM(total) n FROM visitor_daily_archive').get().n,12);db.close();
 });
