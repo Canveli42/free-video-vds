@@ -1,3 +1,4 @@
+import { uploadPhoto } from '../lib/photo-upload.mjs';
 import TrafficSources from './TrafficSources';
 import { useEffect, useState } from 'react';
 import type { GalleryData, Profile } from './Gallery';
@@ -13,39 +14,6 @@ function contactLabel(value: string): string {
   } catch { /* Show the saved value even if it is a legacy address. */ }
   return raw;
 }
-const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
-const MAX_PHOTO_SIDE = 1600;
-async function preparePhoto(file: File): Promise<{ file: File; ratio: number }> {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('JPG, PNG veya WebP fotoğraf seçin.');
-  const bitmap = await createImageBitmap(file);
-  try {
-    const longestSide = Math.max(bitmap.width, bitmap.height);
-    let scale = Math.min(1, MAX_PHOTO_SIDE / longestSide);
-    let width = Math.max(1, Math.round(bitmap.width * scale));
-    let height = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Fotoğraf hazırlanamadı.');
-    let type = 'image/webp';
-    for (let attempt = 0; attempt < 10; attempt++) {
-      canvas.width = width;
-      canvas.height = height;
-      context.clearRect(0, 0, width, height);
-      context.drawImage(bitmap, 0, 0, width, height);
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(result => result ? resolve(result) : reject(new Error('Fotoğraf hazırlanamadı.')), type, 0.92);
-      });
-      if (blob.size <= MAX_PHOTO_BYTES) {
-        const mime = blob.type || type;
-        const extension = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-        const baseName = file.name.replace(/\.[^.]+$/, '') || 'fotoğraf';
-        return { file: new File([blob], `${baseName}.${extension}`, { type: mime, lastModified: file.lastModified }), ratio: bitmap.height / bitmap.width };
-      }
-      width = Math.max(320, Math.round(width * 0.82)); height = Math.max(320, Math.round(height * 0.82));
-    }
-    throw new Error('Fotoğraf otomatik küçültülemedi. Daha küçük bir görsel deneyin.');
-  } finally { bitmap.close(); }
-}
 async function manage(body: Record<string, unknown>) {
   const r = await fetch('/api/casper/manage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await r.json();
@@ -56,6 +24,7 @@ async function manage(body: Record<string, unknown>) {
 type VisitorMetrics = { last30Minutes: number; yesterday: number; today: number; activeNow: number; asOf: string; lastRecordedAt?: string | null };
 type ProfileClickStats = { today: Record<string, number>; yesterday: Record<string, number>; asOf: string };
 function Editor({ profile, defaultActionType, removed, saved, notice }: { profile: Profile; defaultActionType: 'click' | 'whatsapp'; removed: (id: string) => void; saved: (profile: Profile) => void; notice: (message: string) => void }) {
+  const [uploadStatus, setUploadStatus] = useState('');
   const [draft, setDraft] = useState(profile), [busy, setBusy] = useState(false), [error, setError] = useState(''), [dirty, setDirty] = useState(false);
   let destinationPreview = '';
   try { destinationPreview = profileDestination(draft.link); } catch { /* the field shows its validation hint on save */ }
@@ -70,13 +39,11 @@ function Editor({ profile, defaultActionType, removed, saved, notice }: { profil
       const file = e.target.files?.[0]; if (!file) return; setError('');
       setBusy(true);
       try {
-        const prepared = await preparePhoto(file);
-        const body = new FormData(); body.set('photo', prepared.file);
-        const r = await fetch('/api/casper/upload', { method: 'POST', body });
-        const data = await r.json(); if (r.status === 401) window.location.replace('/casper');
-        if (!r.ok) throw new Error(data.error); change({ photo: data.url }); notice('Fotoğraf kartlara uygun WebP biçimine otomatik optimize edilip yüklendi. Yayına almak için Kartı kaydet düğmesine bas.');
-      } catch (err) { setError((err as Error).message); } finally { setBusy(false); e.target.value = ''; }
+        const data = await uploadPhoto(file, setUploadStatus);
+        change({ photo: data.url }); notice('Fotoğraf kartlara uygun WebP biçimine otomatik optimize edilip yüklendi. Yayına almak için Kartı kaydet düğmesine bas.');
+      } catch (err) { setError((err as Error).message); } finally { setBusy(false); setUploadStatus(''); e.target.value = ''; }
     }}/></label>
+    {uploadStatus && <p className="hint" role="status" aria-live="polite">{uploadStatus}</p>}
     {draft.photo && <button className="text-button hint" type="button" disabled={busy} onClick={() => change({ photo: '' })}>Fotoğrafı karttan kaldır</button>}
     <label className="field">Profil adı<input value={draft.title} maxLength={150} onChange={e => change({ title: e.target.value })}/></label>
     <label className="field">Telefon numarası veya web adresi<input type="text" inputMode="text" value={draft.link} placeholder="0532 123 45 67 veya ornek.com" maxLength={2048} onChange={e => change({ link: e.target.value })}/></label>
@@ -92,6 +59,7 @@ function Editor({ profile, defaultActionType, removed, saved, notice }: { profil
   </form></article>;
 }
 export default function Admin({ initial }: { initial: GalleryData }) {
+  const [uploadStatus, setUploadStatus] = useState('');
   const [profiles, setProfiles] = useState(initial.profiles);
   const [activeProfileId, setActiveProfileId] = useState(initial.profiles[0]?._id ?? '');
   const [title, setTitle] = useState(initial.settings.title);
@@ -224,14 +192,11 @@ export default function Admin({ initial }: { initial: GalleryData }) {
             <label className="field">Reklam görseli yükle/değiştir<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async e => {
               const file = e.target.files?.[0]; if (!file) return; setError(''); setBusy(true);
               try {
-                const prepared = await preparePhoto(file);
-                const body = new FormData(); body.set('photo', prepared.file);
-                const r = await fetch('/api/casper/upload', { method: 'POST', body });
-                const result = await r.json(); if (r.status === 401) window.location.replace('/casper');
-                if (!r.ok) throw new Error(result.error || 'Reklam görseli yüklenemedi.');
-                setAdImage(result.url); setAdImageRatio(prepared.ratio); setNotice('Reklam görseli yüklendi ve oranı korunacak şekilde hazırlandı. Değişikliği uygulamak için site ayarlarını kaydet.');
-              } catch (err) { setError((err as Error).message); } finally { setBusy(false); e.target.value = ''; }
+                const result = await uploadPhoto(file, setUploadStatus);
+                setAdImage(result.url); setAdImageRatio(result.ratio); setNotice('Reklam görseli yüklendi ve oranı korunacak şekilde hazırlandı. Değişikliği uygulamak için site ayarlarını kaydet.');
+              } catch (err) { setError((err as Error).message); } finally { setBusy(false); setUploadStatus(''); e.target.value = ''; }
             }}/></label>
+            {uploadStatus && <p className="hint" role="status" aria-live="polite">{uploadStatus}</p>}
             {adImage && <div className="ad-settings-preview"><img src={adImage} alt="Reklam görseli önizlemesi"/><button className="text-button hint" type="button" disabled={busy} onClick={() => setAdImage('')}>Reklam görselini kaldır</button></div>}
             <label className="field">Reklam tıklama bağlantısı<input type="text" inputMode="url" value={adLink} placeholder="ornek.com" maxLength={2048} onChange={e => setAdLink(e.target.value)}/></label>
           </div>
