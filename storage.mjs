@@ -1,6 +1,9 @@
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
+import { cities } from './lib/regions.mjs';
+import { slugify, tagsFor, availabilityFor, pickRegion } from './lib/autofill.mjs';
+import { bioTemplates } from './lib/bio-templates.mjs';
 export const dataDir=resolve(process.env.DATA_DIR||'data');mkdirSync(dataDir,{recursive:true,mode:0o700});
 export const db=new DatabaseSync(resolve(dataDir,'site.sqlite'));
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
@@ -18,9 +21,32 @@ CREATE INDEX IF NOT EXISTS attempts_expiry ON attempts(expires);
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 export const put=(id,kind,value)=>db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));
 if(!get('settings')){const seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url)));put('settings','settings',seed.settings);for(const p of seed.profiles)put(p._id,'profile',p)}
+if(!get('bio-templates'))put('bio-templates','config',bioTemplates);
 export function gallery(){return {settings:get('settings'),profiles:db.prepare("SELECT data FROM records WHERE kind='profile'").all().map(r=>JSON.parse(r.data)).sort((a,b)=>a.order-b.order)}}
 export function dayKey(ms=Date.now()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms))}
 export function previousDay(day){return new Date(Date.parse(day+'T12:00:00Z')-86400000).toISOString().slice(0,10)}
 export function metrics(){const now=Date.now(),today=dayKey(now),yesterday=previousDay(today);const count=(sql,...args)=>db.prepare(sql).get(...args).n;return {today:count('SELECT COUNT(*) n FROM visitors WHERE day=?',today),yesterday:count('SELECT COUNT(*) n FROM visitors WHERE day=?',yesterday),last30Minutes:count('SELECT COUNT(DISTINCT id) n FROM visitors INDEXED BY visitors_recent WHERE last_seen>?',now-1800000),activeNow:count('SELECT COUNT(DISTINCT id) n FROM visitors INDEXED BY visitors_recent WHERE last_seen>?',now-300000),asOf:new Date(now).toISOString(),lastRecordedAt:(()=>{const n=db.prepare('SELECT MAX(last_seen) n FROM visitors').get().n;return n?new Date(n).toISOString():null})()}}
 export function clickStats(){const tally=day=>Object.fromEntries(db.prepare('SELECT profile_id,total FROM clicks WHERE day=?').all(day).map(r=>[r.profile_id,r.total]));const today=dayKey();return {today:tally(today),yesterday:tally(previousDay(today)),asOf:new Date().toISOString()}}
 
+export const allProfiles = () => db.prepare("SELECT data FROM records WHERE kind='profile'").all().map(r => JSON.parse(r.data));
+export const bySlug = slug => allProfiles().find(p => p.slug === slug) || null;
+export const byRegion = region => allProfiles().filter(p => p.region === region && p.visible !== false);
+export const regionCounts = () => {
+  const m = Object.fromEntries(cities.map(c => [c.slug, 0]));
+  for (const p of allProfiles()) if (p.region && p.region in m) m[p.region]++;
+  return m;
+};
+
+export function backfillProfiles() {
+  const rows = db.prepare("SELECT id,data FROM records WHERE kind='profile'").all();
+  const current = rows.map(r => JSON.parse(r.data));
+  for (const r of rows) {
+    const p = JSON.parse(r.data);
+    let dirty = false;
+    if (!p.slug) { p.slug = slugify(p.title, r.id); dirty = true; }
+    if (!p.region) { p.region = pickRegion(current); dirty = true; }
+    if (!Array.isArray(p.tags) || !p.tags.length) { p.tags = tagsFor(r.id); dirty = true; }
+    if (!p.available) { p.available = availabilityFor(r.id); dirty = true; }
+    if (dirty) put(r.id, 'profile', p);
+  }
+}
