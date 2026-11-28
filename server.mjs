@@ -1,5 +1,5 @@
 import {setupUploadMaintenance,cleanUploads,protectUpload} from './upload-maintenance.mjs';
-import {setupMaintenance,compactHistory} from './maintenance.mjs';
+import {setupMaintenance,compactHistory,compactProfileMetrics} from './maintenance.mjs';
 import {setupTraffic,recordSource,sourceReport} from './traffic.mjs';
 import express from 'express';
 import compression from 'compression';
@@ -117,7 +117,14 @@ app.use((err,req,res,next)=>{console.error('Request failed',err.message);res.sta
 app.use((_req,res)=>res.status(404).send('Sayfa bulunamadı.'));
 const server=app.listen(port,host,()=>console.log(`Site hazır: http://${host}:${port}`));
 setInterval(()=>{const now=Date.now();db.prepare('DELETE FROM sessions WHERE expires<?').run(now);db.prepare('DELETE FROM attempts WHERE expires<?').run(now)},3600000).unref();
-setInterval(()=>{try{compactHistory(db,dayKey())}catch(e){console.error('History maintenance failed',e.message)}},3600000).unref();
+function maintainHistory(){try{
+ const today=dayKey();
+ const history=compactHistory(db,today);
+ const profiles=compactProfileMetrics(db,today);
+ if(history.visitors||history.sources||profiles.clicks||profiles.views)console.log('History maintenance',JSON.stringify({history,profiles}));
+}catch(e){console.error('History maintenance failed',e.message)}}
+setTimeout(maintainHistory,30000).unref();
+setInterval(maintainHistory,600000).unref();
 let uploadCleanupTask=null;
 function maintainUploads(){
  if(uploadCleanupTask)return uploadCleanupTask;
