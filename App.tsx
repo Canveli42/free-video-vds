@@ -2,8 +2,30 @@ import Gallery from './components/Gallery';
 import Admin from './components/Admin';
 import Login from './components/Login';
 import VisitorTracker from './components/VisitorTracker';
-export default function App({page,initial,challenge,slug,language='en'}:any){
- if(page==='admin') return <Admin initial={initial}/>;
- if(page==='login') return <Login unavailable={false} challenge={challenge}/>;
- return <><Gallery initial={initial} initialError={false} blogMode={page==='article'?'article':page==='blog'?'listing':'preview'} blogSlug={slug} blogLanguage={language}/><VisitorTracker/></>;
+import ProfilePage from './components/ProfilePage';
+import RegionPage from './components/RegionPage';
+import CountryPage from './components/CountryPage';
+import IntentPage from './components/IntentPage';
+import HomeIntro from './components/HomeIntro';
+
+export default function App({ page, initial, challenge, slug, language = 'en', profile, city, country, cities, profiles, siblings, copy, lang }: any) {
+  if (page === 'admin') return <Admin initial={initial} />;
+  if (page === 'login') return <Login unavailable={false} challenge={challenge} />;
+  if (page === 'profile') return <ProfilePage profile={profile} city={city} lang={lang || 'en'} />;
+  if (page === 'region') return <RegionPage copy={copy} city={city} profiles={profiles} siblings={siblings} lang={lang || 'en'} />;
+  if (page === 'country') return <CountryPage copy={copy} country={country} cities={cities} profiles={profiles} lang={lang || 'en'} />;
+  if (page === 'intent') return <IntentPage copy={copy} profiles={profiles} lang={lang || 'en'} />;
+  return (
+    <>
+      <Gallery
+        initial={initial}
+        initialError={false}
+        blogMode={page === 'article' ? 'article' : page === 'blog' ? 'listing' : 'preview'}
+        blogSlug={slug}
+        blogLanguage={language}
+      />
+      {page === 'home' && <HomeIntro />}
+      <VisitorTracker />
+    </>
+  );
 }
