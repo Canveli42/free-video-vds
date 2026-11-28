@@ -8,7 +8,7 @@ import { descTemplates } from './lib/bio-templates.mjs';
 import { PUBLIC_ALIASES, PUBLIC_BIO } from './lib/public-aliases.mjs';
 export const dataDir=resolve(process.env.DATA_DIR||'data');mkdirSync(dataDir,{recursive:true,mode:0o700});
 export const db=new DatabaseSync(resolve(dataDir,'site.sqlite'));
-db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA journal_size_limit=16777216;
 CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS public_aliases(alias TEXT PRIMARY KEY, profile_id TEXT UNIQUE);
 CREATE TRIGGER IF NOT EXISTS release_public_alias AFTER DELETE ON records WHEN OLD.kind='profile' BEGIN UPDATE public_aliases SET profile_id=NULL WHERE profile_id=OLD.id; END;

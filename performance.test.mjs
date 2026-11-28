@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {setupMaintenance,compactHistory} from './maintenance.mjs';
+import {setupMaintenance,compactHistory,compactProfileMetrics} from './maintenance.mjs';
 import {setupTraffic,sourceReport} from './traffic.mjs';
 test('bounded compaction preserves daily totals, recent visitors, and is repeat-safe',()=>{
  const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE visitors(id TEXT,day TEXT,last_seen INTEGER,PRIMARY KEY(id,day))');setupTraffic(db);setupMaintenance(db);
@@ -41,4 +41,24 @@ test('three-day retention keeps today/yesterday and seven-day source reports unc
  assert.deepEqual(db.prepare('SELECT DISTINCT day FROM visitors ORDER BY day').all().map(r=>r.day),['2026-11-17','2026-11-18','2026-11-19']);
  assert.equal(sourceReport(db,'yesterday','2026-11-19').total,3);assert.equal(sourceReport(db,'today','2026-11-19').total,3);
  assert.equal(db.prepare('SELECT SUM(total) n FROM visitor_daily_archive').get().n,12);db.close();
+});
+
+test('profile counters keep 90 days of daily detail and preserve older totals without mixing metrics',()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE clicks(profile_id TEXT,day TEXT,total INTEGER,PRIMARY KEY(profile_id,day));CREATE TABLE views(profile_id TEXT,day TEXT,total INTEGER,PRIMARY KEY(profile_id,day))');setupMaintenance(db);
+ for(const kind of ['clicks','views'])for(const [id,day,num] of [['p1','2026-01-01',3],['p1','2026-02-01',4],['p2','2026-01-01',7],['p1','2026-08-31',8],['p1','2026-11-28',9]])db.prepare('INSERT INTO '+kind+' VALUES(?,?,?)').run(id,day,num*(kind==='views'?2:1));
+ const total=kind=>db.prepare('SELECT COALESCE(SUM(total),0) n FROM '+kind).get().n+db.prepare('SELECT COALESCE(SUM(total),0) n FROM profile_metric_archive WHERE kind=?').get(kind).n;
+ const before=[total('clicks'),total('views')];
+ assert.deepEqual(compactProfileMetrics(db,'2026-11-28',1),{clicks:1,views:1});
+ while(compactProfileMetrics(db,'2026-11-28',1).clicks){}
+ assert.deepEqual([total('clicks'),total('views')],before);
+ assert.deepEqual(db.prepare('SELECT day FROM clicks ORDER BY day').all().map(r=>r.day),['2026-08-31','2026-11-28']);
+ assert.equal(db.prepare("SELECT total FROM profile_metric_archive WHERE profile_id='p1' AND kind='clicks'").get().total,7);
+ assert.equal(db.prepare("SELECT total FROM profile_metric_archive WHERE profile_id='p1' AND kind='views'").get().total,14);
+ assert.deepEqual(compactProfileMetrics(db,'2026-11-28'),{clicks:0,views:0});db.close();
+});
+test('profile counter compaction rolls back on archive failure',()=>{
+ const db=new DatabaseSync(':memory:');db.exec("CREATE TABLE clicks(profile_id TEXT,day TEXT,total INTEGER,PRIMARY KEY(profile_id,day));CREATE TABLE views(profile_id TEXT,day TEXT,total INTEGER,PRIMARY KEY(profile_id,day));INSERT INTO clicks VALUES('p','2026-01-01',3);INSERT INTO views VALUES('p','2026-01-01',4)");setupMaintenance(db);
+ db.exec("CREATE TRIGGER archive_fail BEFORE INSERT ON profile_metric_archive WHEN NEW.kind='views' BEGIN SELECT RAISE(ABORT,'failure'); END");
+ assert.throws(()=>compactProfileMetrics(db,'2026-11-28'));assert.equal(db.prepare('SELECT total FROM clicks').get().total,3);assert.equal(db.prepare('SELECT total FROM views').get().total,4);assert.equal(db.prepare('SELECT COUNT(*) n FROM profile_metric_archive').get().n,0);db.close();
 });
