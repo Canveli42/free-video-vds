@@ -3,9 +3,8 @@ import { WhatsAppIcon } from './Gallery';
 import { languages, type LanguageId } from '../lib/translations';
 
 type ProfileView = {
-  _id: string; label?: string; photo: string; link: string;
-  actionType?: 'click' | 'whatsapp'; tags?: string[]; available?: { from: string; to: string };
-  bio: Record<string, string>;
+  _id: string; name?: string; label?: string; age?: number; photo: string; link: string;
+  actionType?: 'click' | 'whatsapp'; bio: Record<string, string>;
 };
 
 type CityRef = { slug: string; name: string; country: string } | null;
@@ -20,9 +19,9 @@ export default function ProfilePage({ profile, city, lang }: { profile: ProfileV
   const [language, setLanguage] = useState<LanguageId>(lang);
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
   const isWhatsApp = profile.actionType !== 'click';
-  const title = profile.label || 'Model';
-  const label = isWhatsApp
-    ? ({ en: 'Message on WhatsApp', ur: 'واٹس ایپ پر پیغام بھیجیں', tr: 'WhatsApp\'tan yaz', bn: 'হোয়াটসঅ্যাপে লিখুন' } as Record<string, string>)[language]
+  const title = profile.name || profile.label || 'Model';
+  const cta = isWhatsApp
+    ? ({ en: 'Start video chat', ur: 'ویڈیو چیٹ شروع کریں', tr: 'Görüntülü sohbet başlat', bn: 'ভিডিও চ্যাট শুরু করুন' } as Record<string, string>)[language]
     : ({ en: 'Open profile', ur: 'پروفائل کھولیں', tr: 'Profili aç', bn: 'প্রোফাইল খুলুন' } as Record<string, string>)[language];
 
   useEffect(() => {
@@ -57,38 +56,31 @@ export default function ProfilePage({ profile, city, lang }: { profile: ProfileV
         {city && <> › <a href={`/${language}/bolge/${city.slug}/`}>{city.name}</a></>}
       </nav>
 
-      <main className="profile-main">
-        <figure className="profile-photo">
+      <article className="pf-card">
+        <div className="pf-hero">
           {profile.photo
             ? <img src={profile.photo} alt={title} fetchPriority="high" />
             : <img src="/model-offline-placeholder.webp" alt="" />}
-        </figure>
-
-        <div className="profile-body">
-          <h1>{title}</h1>
-          {city && <p className="profile-city"><a href={`/${language}/bolge/${city.slug}/`}>{city.name}</a></p>}
-          {profile.available && (
-            <p className="profile-hours">
-              <strong>{( { en: 'Hours', ur: 'اوقات', tr: 'Saatler', bn: 'সময়' } as Record<string, string>)[language]}:</strong>{' '}
-              {profile.available.from} – {profile.available.to}
+          <div className="pf-shade" />
+          <div className="pf-id">
+            <h1>{title}</h1>
+            <p className="pf-meta">
+              {profile.age && <span className="pf-age">{profile.age}</span>}
+              {city && <a className="pf-city" href={`/${language}/bolge/${city.slug}/`}>{city.name}</a>}
             </p>
-          )}
-          <p className="profile-bio">{bio}</p>
-          {!!profile.tags?.length && (
-            <ul className="profile-tags">
-              {profile.tags.map(t => <li key={t}>#{t}</li>)}
-            </ul>
-          )}
+          </div>
+        </div>
+
+        <div className="pf-body">
+          <p className="pf-desc">{bio}</p>
           {profile.link && (
-            <a className={`profile-cta${isWhatsApp ? '' : ' cta-link'}`} href={profile.link} target="_blank" rel="noopener noreferrer" onClick={() => track(profile._id)}>
-              {label}{isWhatsApp && <WhatsAppIcon />}
+            <a className={`pf-cta${isWhatsApp ? '' : ' pf-cta-link'}`} href={profile.link} target="_blank" rel="noopener noreferrer" onClick={() => track(profile._id)}>
+              {isWhatsApp && <WhatsAppIcon />}
+              <span>{cta}</span>
             </a>
           )}
-          <p className="profile-note">
-            {( { en: 'Cash at the start, no advance payment.', ur: 'شروع میں نقد، ایڈوانس نہیں۔', tr: 'Başta nakit, ön ödeme yok.', bn: 'শুরুতেই নগদ, অগ্রিম নেই।' } as Record<string, string>)[language]}
-          </p>
         </div>
-      </main>
+      </article>
 
       <p className="profile-back"><a href="/">← {( { en: 'All profiles', ur: 'تمام پروفائلز', tr: 'Tüm profiller', bn: 'সব প্রোফাইল' } as Record<string, string>)[language]}</a></p>
 
