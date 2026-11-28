@@ -88,26 +88,29 @@
 @media(max-width:520px){.card-wa{width:25px;height:25px;top:4px;right:4px}.card-wa svg{width:15px;height:15px}}
 
 /* Profil sayfası */
-.profile-page,.region-page{max-width:1000px;margin:0 auto;padding:0 12px 40px}
+.profile-page{max-width:760px;margin:0 auto;padding:0 14px 40px}
+.region-page{max-width:1000px;margin:0 auto;padding:0 12px 40px}
 .crumbs{font-size:12px;color:#9b9b9b;margin:4px 0 14px}
 .crumbs a{text-decoration:underline;text-underline-offset:3px}
-.profile-main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start;margin:10px 0 20px}
-.profile-photo{margin:0;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:#1c1c1c}
-.profile-photo img{width:100%;height:100%;object-fit:cover;display:block}
-.profile-body h1{margin:0 0 6px;font-size:clamp(22px,3.4vw,32px);line-height:1.2}
-.profile-city{margin:0 0 10px;font-size:13px}
-.profile-city a{text-decoration:underline;text-underline-offset:3px}
-.profile-hours{margin:0 0 12px;font-size:14px;color:#d6d6d6}
-.profile-bio{margin:0 0 16px;font-size:15px;line-height:1.8;color:#ddd}
-.profile-tags{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px;padding:0}
-.profile-tags li{font-size:11px;padding:4px 8px;border:1px solid #3c3c3c;border-radius:999px;color:#bbb}
-.profile-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:8px;background:#25d366;color:#04331c;font-weight:800;font-size:15px;text-decoration:none}
-.profile-cta svg{width:22px;height:22px}
-.profile-cta.cta-link{background:#d21025;color:#fff}
-.profile-note{margin:12px 0 0;font-size:12px;color:#9b9b9b}
-.profile-back{font-size:13px;margin:18px 0 0}
+.pf-card{background:#151515;border:1px solid #2a2a2a;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px #0006;margin:6px 0 18px}
+.pf-hero{position:relative;aspect-ratio:4/5;background:#1c1c1c}
+.pf-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-shade{position:absolute;left:0;right:0;bottom:0;height:55%;background:linear-gradient(transparent,rgba(8,8,8,.94))}
+.pf-id{position:absolute;left:0;right:0;bottom:0;padding:18px 20px 16px}
+.pf-id h1{margin:0;font-size:clamp(26px,5.4vw,38px);line-height:1.05;letter-spacing:-.01em;color:#fff;text-shadow:0 2px 14px #000a}
+.pf-meta{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:13px;color:#e8e8e8}
+.pf-age{display:inline-grid;place-items:center;min-width:36px;height:24px;padding:0 9px;border-radius:999px;background:#ffffff24;border:1px solid #ffffff3d;font-weight:800;font-size:12px}
+.pf-city{text-decoration:underline;text-underline-offset:3px;color:#fff}
+.pf-body{padding:18px 20px 20px}
+.pf-desc{margin:0 0 18px;font-size:15px;line-height:1.8;color:#dcdcdc}
+.pf-cta{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;border-radius:12px;background:#25d366;color:#04331c;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 10px 26px #25d3662e;transition:transform .15s ease,filter .15s ease}
+.pf-cta:hover{filter:brightness(1.06)}
+.pf-cta:active{transform:scale(.985)}
+.pf-cta svg{width:22px;height:22px;flex:0 0 auto}
+.pf-cta.pf-cta-link{background:#d21025;color:#fff;box-shadow:0 10px 26px #d210252e}
+.profile-back{font-size:13px;margin:0 0 6px}
 .profile-back a{text-decoration:underline;text-underline-offset:3px}
-@media(max-width:640px){.profile-main{grid-template-columns:1fr;gap:16px}.profile-photo{aspect-ratio:4/5}}
+@media(max-width:640px){.pf-hero{aspect-ratio:3/4}.pf-id{padding:14px 16px}.pf-body{padding:16px}.pf-cta{position:sticky;bottom:12px}}
 
 /* Bölge, ülke ve niyet sayfaları */
 .region-page h1{font-size:clamp(22px,3.6vw,34px);line-height:1.25;margin:6px 0 10px}
