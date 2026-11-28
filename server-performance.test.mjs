@@ -5,7 +5,8 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  try{
  let ready=false;for(let i=0;i<100;i++){if(child.exitCode!==null||child.signalCode!==null)break;try{if((await fetch(base+'/api/gallery')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,50))}assert(ready,errors);
  for(const path of ['/','/blog/','/casper','/sitemap.xml']){const r=await fetch(base+path);assert.equal(r.status,200,path);if(path==='/'){const html=await r.text();assert.match(html,/client\.js\?v=[a-f0-9]{12}/);assert.match(html,/style\.css\?v=[a-f0-9]{12}/)}}
- const blog=await fetch(base+'/blog/');assert.match(await blog.text(),/نئی تحریریں جلد یہاں شائع کی جائیں گی/);
+ const blog=await fetch(base+'/blog/');assert.match(await blog.text(),/href="\/blog\/mic-echo\/"/);
+ const article=await fetch(base+'/blog/mic-echo/');assert.equal(article.status,200);assert.match(await article.text(),/pk-sound-480\.webp/);
  for(const code of ['en','tr','bn']){const old=await fetch(base+'/blog/'+code+'/',{redirect:'manual'});assert.equal(old.status,301);assert.equal(old.headers.get('location'),'/blog/')}
  const sitemap=await(await fetch(base+'/sitemap.xml')).text();assert(!sitemap.includes('/blog/en/'));assert(!sitemap.includes('/blog/tr/'));assert(!sitemap.includes('/blog/bn/'));
  assert.equal((await fetch(base+'/blog/profile-se-raabta-safety-guide/')).status,404);
