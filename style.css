@@ -79,3 +79,54 @@
 
 /* Private admin traffic-source report */
 .traffic-panel{margin:28px 0 16px;padding:24px;border:1px solid #414141;border-radius:14px;background:#191919;color:#eee}.traffic-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}.traffic-heading h2{margin:0 0 8px;font-size:23px}.traffic-heading p,.traffic-note{color:#b5b5b5;font-size:13px;line-height:1.65}.traffic-heading p{margin:0}.traffic-ranges{display:flex;gap:6px;flex-wrap:wrap}.traffic-ranges button{background:#252525;border:1px solid #555;color:#eee;padding:9px 13px;border-radius:8px;cursor:pointer}.traffic-ranges button[aria-pressed=true]{background:#bd092d;border-color:#ed1744}.traffic-ranges button:focus-visible{outline:2px solid white;outline-offset:3px}.traffic-total{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:24px 0}.traffic-total>strong{font-size:30px}.traffic-total>span{font-size:12px;color:#aaa;margin-left:auto}.traffic-row{margin:18px 0}.traffic-row>div:first-child{display:flex;justify-content:space-between;gap:12px;font-size:15px}.traffic-row small{color:#aaa;font-weight:400;margin-left:9px}.traffic-bar{height:7px;background:#333;border-radius:8px;margin-top:8px;overflow:hidden}.traffic-bar span{height:100%;display:block;background:#e9123d;border-radius:8px}.traffic-note{margin:20px 0 0}@media(max-width:480px){.traffic-panel{padding:17px}.traffic-heading h2{font-size:20px}.traffic-total>span{width:100%;margin:0}}
+
+/* Kart tıklaması profil sayfasına, köşedeki ikon doğrudan bağlantıya gider. */
+.card-hit{position:absolute;inset:0;z-index:1;display:block}
+.overlay{pointer-events:none}
+.card-wa{position:absolute;z-index:3;top:7px;right:7px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#25d366;color:#fff;box-shadow:0 2px 8px #0006;text-decoration:none}
+.card-wa svg{width:19px;height:19px}
+@media(max-width:520px){.card-wa{width:25px;height:25px;top:4px;right:4px}.card-wa svg{width:15px;height:15px}}
+
+/* Profil sayfası */
+.profile-page,.region-page{max-width:1000px;margin:0 auto;padding:0 12px 40px}
+.crumbs{font-size:12px;color:#9b9b9b;margin:4px 0 14px}
+.crumbs a{text-decoration:underline;text-underline-offset:3px}
+.profile-main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start;margin:10px 0 20px}
+.profile-photo{margin:0;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:#1c1c1c}
+.profile-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.profile-body h1{margin:0 0 6px;font-size:clamp(22px,3.4vw,32px);line-height:1.2}
+.profile-city{margin:0 0 10px;font-size:13px}
+.profile-city a{text-decoration:underline;text-underline-offset:3px}
+.profile-hours{margin:0 0 12px;font-size:14px;color:#d6d6d6}
+.profile-bio{margin:0 0 16px;font-size:15px;line-height:1.8;color:#ddd}
+.profile-tags{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px;padding:0}
+.profile-tags li{font-size:11px;padding:4px 8px;border:1px solid #3c3c3c;border-radius:999px;color:#bbb}
+.profile-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:8px;background:#25d366;color:#04331c;font-weight:800;font-size:15px;text-decoration:none}
+.profile-cta svg{width:22px;height:22px}
+.profile-cta.cta-link{background:#d21025;color:#fff}
+.profile-note{margin:12px 0 0;font-size:12px;color:#9b9b9b}
+.profile-back{font-size:13px;margin:18px 0 0}
+.profile-back a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:640px){.profile-main{grid-template-columns:1fr;gap:16px}.profile-photo{aspect-ratio:4/5}}
+
+/* Bölge, ülke ve niyet sayfaları */
+.region-page h1{font-size:clamp(22px,3.6vw,34px);line-height:1.25;margin:6px 0 10px}
+.region-intro{max-width:760px;margin:0 0 18px;font-size:15px;line-height:1.8;color:#ddd}
+.siblings{margin:22px 0}
+.siblings h2{font-size:16px;margin:0 0 8px}
+.siblings ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0}
+.siblings li a{display:inline-block;padding:6px 11px;border:1px solid #3c3c3c;border-radius:999px;font-size:12px;text-decoration:none}
+.faq{margin:26px 0 0;max-width:760px}
+.faq h2{font-size:18px;margin:0 0 10px}
+.faq details{border-bottom:1px solid #2b2b2b;padding:10px 0}
+.faq summary{cursor:pointer;font-weight:700;font-size:14px}
+.faq p{margin:8px 0 0;font-size:14px;line-height:1.7;color:#c9c9c9}
+
+/* Ana sayfa tanıtım bloğu */
+.home-intro{max-width:1000px;margin:34px auto 10px;padding:0 18px}
+.home-intro h2{font-size:clamp(19px,2.6vw,25px);line-height:1.3;margin:0 0 10px}
+.home-intro h3{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:#9b9b9b;margin:22px 0 8px}
+.home-intro p{margin:0 0 12px;font-size:14px;line-height:1.8;color:#ddd}
+.intro-links{list-style:none;display:flex;flex-wrap:wrap;gap:7px;padding:0;margin:0}
+.intro-links a{display:inline-block;padding:5px 10px;border:1px solid #343434;border-radius:999px;font-size:12px;text-decoration:none;color:#cfcfcf}
+.intro-links a:hover{border-color:#d21025;color:#fff}
