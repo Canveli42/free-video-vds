@@ -35,6 +35,8 @@ app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+ne
 app.use(express.json({limit:'32kb'}));
 const LANGS=['ur'];
 function detectLang(){return 'ur';}
+// IndexNow anahtar dosyası: /<32 karakter hex>.txt
+app.get(/^\/[a-f0-9]{32}\.txt$/, (req, res) => res.type('text/plain').send(req.path.slice(1, 33)));
 // Eski Wix URL'lerini yeni sayfalara taşı: indekslenmiş ölü bağlantılar 404 yerine 301 döner.
 const LEGACY={
   '/sexy-long-my-videos-listie-dick-sec-video':'/',
