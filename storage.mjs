@@ -3,7 +3,7 @@ import {mkdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import { cities } from './lib/regions.mjs';
 import { anonSlug, labelFor, nameFor, ageFor, pickRegion } from './lib/autofill.mjs';
-import { bioTemplates } from './lib/bio-templates.mjs';
+import { descTemplates } from './lib/bio-templates.mjs';
 export const dataDir=resolve(process.env.DATA_DIR||'data');mkdirSync(dataDir,{recursive:true,mode:0o700});
 export const db=new DatabaseSync(resolve(dataDir,'site.sqlite'));
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS attempts_expiry ON attempts(expires);
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 export const put=(id,kind,value)=>db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));
 if(!get('settings')){const seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url)));put('settings','settings',seed.settings);for(const p of seed.profiles)put(p._id,'profile',p)}
-if(!get('bio-templates'))put('bio-templates','config',bioTemplates);
+if(!get('desc-templates'))put('desc-templates','config',descTemplates);
 export function gallery(){return {settings:get('settings'),profiles:db.prepare("SELECT data FROM records WHERE kind='profile'").all().map(r=>JSON.parse(r.data)).sort((a,b)=>a.order-b.order)}}
 export function dayKey(ms=Date.now()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms))}
 export function previousDay(day){return new Date(Date.parse(day+'T12:00:00Z')-86400000).toISOString().slice(0,10)}
