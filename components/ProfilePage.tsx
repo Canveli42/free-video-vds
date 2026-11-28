@@ -3,7 +3,7 @@ import { WhatsAppIcon } from './Gallery';
 import { languages, type LanguageId } from '../lib/translations';
 
 type ProfileView = {
-  _id: string; title: string; slug: string; photo: string; link: string;
+  _id: string; label?: string; photo: string; link: string;
   actionType?: 'click' | 'whatsapp'; tags?: string[]; available?: { from: string; to: string };
   bio: Record<string, string>;
 };
@@ -20,6 +20,7 @@ export default function ProfilePage({ profile, city, lang }: { profile: ProfileV
   const [language, setLanguage] = useState<LanguageId>(lang);
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
   const isWhatsApp = profile.actionType !== 'click';
+  const title = profile.label || 'Model';
   const label = isWhatsApp
     ? ({ en: 'Message on WhatsApp', ur: 'واٹس ایپ پر پیغام بھیجیں', tr: 'WhatsApp\'tan yaz', bn: 'হোয়াটসঅ্যাপে লিখুন' } as Record<string, string>)[language]
     : ({ en: 'Open profile', ur: 'پروفائل کھولیں', tr: 'Profili aç', bn: 'প্রোফাইল খুলুন' } as Record<string, string>)[language];
@@ -59,12 +60,12 @@ export default function ProfilePage({ profile, city, lang }: { profile: ProfileV
       <main className="profile-main">
         <figure className="profile-photo">
           {profile.photo
-            ? <img src={profile.photo} alt={profile.title} fetchPriority="high" />
+            ? <img src={profile.photo} alt={title} fetchPriority="high" />
             : <img src="/model-offline-placeholder.webp" alt="" />}
         </figure>
 
         <div className="profile-body">
-          <h1>{profile.title}</h1>
+          <h1>{title}</h1>
           {city && <p className="profile-city"><a href={`/${language}/bolge/${city.slug}/`}>{city.name}</a></p>}
           {profile.available && (
             <p className="profile-hours">
