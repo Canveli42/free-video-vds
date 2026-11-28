@@ -53,7 +53,7 @@ jobs:
           VDS_DEPLOY_KEY: ${{ secrets.VDS_DEPLOY_KEY }}
         run: |
           install -m 700 -d "$HOME/.ssh"
-          printf '%s\n' "$VDS_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
+          printf '%s\\n' "$VDS_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
           chmod 600 "$HOME/.ssh/id_ed25519"
           ssh-keyscan -T 10 -t ed25519 185.246.113.202 > "$HOME/.ssh/known_hosts"
           ssh-keygen -lf "$HOME/.ssh/known_hosts"
@@ -62,14 +62,15 @@ jobs:
       - name: Deploy application code
         if: steps.deploy-config.outputs.enabled == 'true'
         run: |
-          rsync -rz --no-times --no-perms --no-owner --no-group --omit-dir-times --delete \
-            --exclude='.git/' \
-            --exclude='node_modules/' \
-            --exclude='/public/images/' \
-            --exclude='/public/model-offline-placeholder.webp' \
-            --exclude='/seed.json' \
-            --exclude='/data/' \
+          rsync -rz --no-times --no-perms --no-owner --no-group --omit-dir-times --delete \\
+            --exclude='.git/' \\
+            --exclude='node_modules/' \\
+            --exclude='/public/images/' \\
+            --exclude='/public/model-offline-placeholder.webp' \\
+            --exclude='/seed.json' \\
+            --exclude='/data/' \\
             ./ freevideo-deploy@185.246.113.202:/opt/free-video/
-          ssh -i "$HOME/.ssh/id_ed25519" freevideo-deploy@185.246.113.202 \
-            'cd /opt/free-video && npm ci --omit=dev && sudo -n /usr/bin/systemctl restart free-video'
-
+          # Production dependencies are already installed on the VDS. Keep this deploy
+          # account away from node_modules, which is owned by the service account.
+          ssh -i "$HOME/.ssh/id_ed25519" freevideo-deploy@185.246.113.202 \\
+            'sudo -n /usr/bin/systemctl restart free-video'
