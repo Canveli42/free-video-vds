@@ -15,7 +15,7 @@ function track(profileId: string) {
   void fetch('/api/profile-click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
 }
 
-export default function ProfilePage({ profile, city, lang }: { profile: ProfileView; city: CityRef; lang: LanguageId }) {
+export default function ProfilePage({ profile, city, lang, settings }: { profile: ProfileView; city: CityRef; lang: LanguageId; settings?: {backgroundColor:string;textColor:string;frameColor:string} }) {
   const language: LanguageId = 'ur';
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
   const isWhatsApp = profile.actionType !== 'click';
@@ -31,7 +31,7 @@ export default function ProfilePage({ profile, city, lang }: { profile: ProfileV
   const bio = profile.bio?.[language] || profile.bio?.en || '';
 
   return (
-    <div className="site-page profile-page" lang={language} dir={dir}>
+    <div className="site-page profile-page" lang={language} dir={dir} style={{backgroundColor:settings?.backgroundColor || "#fff", "--profile-accent":settings?.frameColor || "#d21025"} as React.CSSProperties}>
       <header className="site-header">
         <div className="site-toolbar">
           <a className="site-brand" href="/" aria-label="Free Video Chat Live — Home" dir="ltr">

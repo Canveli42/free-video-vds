@@ -1,13 +1,17 @@
 import {DatabaseSync} from 'node:sqlite';
+import {randomBytes} from 'node:crypto';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import { cities } from './lib/regions.mjs';
 import { anonSlug, labelFor, nameFor, ageFor, pickRegion } from './lib/autofill.mjs';
 import { descTemplates } from './lib/bio-templates.mjs';
+import { PUBLIC_ALIASES, PUBLIC_BIO } from './lib/public-aliases.mjs';
 export const dataDir=resolve(process.env.DATA_DIR||'data');mkdirSync(dataDir,{recursive:true,mode:0o700});
 export const db=new DatabaseSync(resolve(dataDir,'site.sqlite'));
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS public_aliases(alias TEXT PRIMARY KEY, profile_id TEXT UNIQUE);
+CREATE TRIGGER IF NOT EXISTS release_public_alias AFTER DELETE ON records WHEN OLD.kind='profile' BEGIN UPDATE public_aliases SET profile_id=NULL WHERE profile_id=OLD.id; END;
 CREATE TABLE IF NOT EXISTS visitors(id TEXT NOT NULL,day TEXT NOT NULL,last_seen INTEGER NOT NULL,PRIMARY KEY(id,day));
 CREATE TABLE IF NOT EXISTS clicks(profile_id TEXT NOT NULL,day TEXT NOT NULL,total INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(profile_id,day));
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,expires INTEGER NOT NULL);
@@ -18,8 +22,28 @@ CREATE INDEX IF NOT EXISTS clicks_day ON clicks(day);
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
 CREATE INDEX IF NOT EXISTS attempts_expiry ON attempts(expires);
 `);
+for(const alias of PUBLIC_ALIASES) db.prepare('INSERT OR IGNORE INTO public_aliases(alias) VALUES(?)').run(alias);
+export function publicAlias(id){
+ let row=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get(id);
+ if(!row){
+  db.prepare('UPDATE public_aliases SET profile_id=? WHERE alias=(SELECT alias FROM public_aliases WHERE profile_id IS NULL ORDER BY random() LIMIT 1) AND NOT EXISTS(SELECT 1 FROM public_aliases WHERE profile_id=?)').run(id,id);
+  row=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get(id);
+ }
+ if(!row){
+  // Overflow remains unique and stable without reusing an active name.
+  db.prepare('INSERT OR IGNORE INTO public_aliases(alias,profile_id) VALUES(?,?)').run('پروفائل '+randomBytes(6).toString('hex'),id);
+  row=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get(id);
+ }
+ return row.alias;
+}
+export function publicProfile(p){
+ return {_id:p._id,title:publicAlias(p._id),slug:p.slug,photo:p.photo,link:p.link,order:p.order,visible:p.visible,actionType:p.actionType,bio:{ur:PUBLIC_BIO}};
+}
+export function publicGallery(){
+ const g=gallery();return {settings:g.settings,profiles:g.profiles.filter(p=>p.visible!==false).map(publicProfile)};
+}
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
-export const put=(id,kind,value)=>db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));
+export const put=(id,kind,value)=>{const result=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));if(kind==='profile')publicAlias(id);return result};
 if(!get('settings')){const seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url)));put('settings','settings',seed.settings);for(const p of seed.profiles)put(p._id,'profile',p)}
 if(!get('desc-templates'))put('desc-templates','config',descTemplates);
 export function gallery(){return {settings:get('settings'),profiles:db.prepare("SELECT data FROM records WHERE kind='profile'").all().map(r=>JSON.parse(r.data)).sort((a,b)=>a.order-b.order)}}
@@ -49,5 +73,6 @@ export function backfillProfiles() {
     if (!p.age) { p.age = ageFor(r.id); dirty = true; }
     if (!p.region) { p.region = pickRegion(current); dirty = true; }
     if (dirty) put(r.id, 'profile', p);
+    publicAlias(r.id);
   }
 }
