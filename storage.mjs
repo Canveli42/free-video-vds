@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import { cities } from './lib/regions.mjs';
-import { anonSlug, labelFor, tagsFor, availabilityFor, pickRegion } from './lib/autofill.mjs';
+import { anonSlug, labelFor, nameFor, ageFor, pickRegion } from './lib/autofill.mjs';
 import { bioTemplates } from './lib/bio-templates.mjs';
 export const dataDir=resolve(process.env.DATA_DIR||'data');mkdirSync(dataDir,{recursive:true,mode:0o700});
 export const db=new DatabaseSync(resolve(dataDir,'site.sqlite'));
@@ -45,9 +45,9 @@ export function backfillProfiles() {
     let dirty = false;
     if (!p.anon || !p.slug) { p.slug = anonSlug(r.id); p.anon = true; dirty = true; }
     if (!p.label) { p.label = labelFor(r.id); dirty = true; }
+    if (!p.name) { p.name = nameFor(r.id); dirty = true; }
+    if (!p.age) { p.age = ageFor(r.id); dirty = true; }
     if (!p.region) { p.region = pickRegion(current); dirty = true; }
-    if (!Array.isArray(p.tags) || !p.tags.length) { p.tags = tagsFor(r.id); dirty = true; }
-    if (!p.available) { p.available = availabilityFor(r.id); dirty = true; }
     if (dirty) put(r.id, 'profile', p);
   }
 }
