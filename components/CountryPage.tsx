@@ -28,7 +28,7 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
       </header>
 
       <nav className="crumbs" aria-label="breadcrumb">
-        <a href="/">{( { en: 'Home', ur: 'ہوم', tr: 'Ana sayfa', bn: 'হোম' } as Record<string, string>)[language]}</a>
+        <a href="/">ہوم</a>
       </nav>
 
       <section className="region-hero"><div><h1>{copy.h1}</h1><p className="region-intro">{copy.intro}</p></div><img src="/chat-region.svg" alt="" width="380" height="200" decoding="async" /></section>
@@ -55,7 +55,7 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
         {ordered.length > 0 && Array.from({ length: (3 - ordered.length % 3) % 3 }, (_, i) => (
           <div className="profile profile-offline" key={`pad-${i}`} aria-hidden="true">
             <img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async" />
-            <span className="offline-label">{( { en: 'Model Offline', ur: 'آف لائن', tr: 'Çevrimdışı', bn: 'অফলাইন' } as Record<string, string>)[language]}</span>
+            <span className="offline-label">آف لائن</span>
           </div>
         ))}
       </main>
@@ -65,7 +65,7 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
         {copy.faq.filter(([q]) => q).map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
       </section>
 
-      <p className="profile-back"><a href="/">← {( { en: 'All profiles', ur: 'تمام پروفائلز', tr: 'Tüm profiller', bn: 'সব প্রোফাইল' } as Record<string, string>)[language]}</a></p>
+      <p className="profile-back"><a href="/">← تمام پروفائلز</a></p>
       <footer className="site-footer"><span>Free Video Chat Live</span></footer>
     </div>
   );
