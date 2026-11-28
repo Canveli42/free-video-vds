@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { languages, type LanguageId } from '../lib/translations';
 
 type Card = { _id: string; slug: string; title: string; photo: string };
-type Copy = { h1: string; intro: string; faqTitle: string; faq: string[][]; ui: Record<string, string> };
+type Copy = {
+  h1: string; intro: string; stepsTitle: string; steps: string[];
+  mistakes: string; mistakesList: string[]; relatedTitle: string;
+  faqTitle: string; faq: string[][]; ui: Record<string, string>;
+};
+
+const box: React.CSSProperties = { margin: '26px 0 0', maxWidth: 760 };
 
 export default function IntentPage({ copy, profiles, lang }: { copy: Copy; profiles: Card[]; lang: LanguageId }) {
   const language: LanguageId = 'ur';
@@ -24,6 +30,10 @@ export default function IntentPage({ copy, profiles, lang }: { copy: Copy; profi
         </div>
       </header>
 
+      <nav className="crumbs" aria-label="breadcrumb">
+        <a href="/">ہوم</a>{' › '}<span aria-current="page">{copy.h1}</span>
+      </nav>
+
       <h1>{copy.h1}</h1>
       <p className="region-intro">{copy.intro}</p>
 
@@ -42,17 +52,45 @@ export default function IntentPage({ copy, profiles, lang }: { copy: Copy; profi
         {ordered.length > 0 && Array.from({ length: (3 - ordered.length % 3) % 3 }, (_, i) => (
           <div className="profile profile-offline" key={`pad-${i}`} aria-hidden="true">
             <img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async" />
-            <span className="offline-label">{( { en: 'Model Offline', ur: 'آف لائن', tr: 'Çevrimdışı', bn: 'অফলাইন' } as Record<string, string>)[language]}</span>
+            <span className="offline-label">آف لائن</span>
           </div>
         ))}
       </main>
 
-      <section className="faq">
-        <h2>{copy.faqTitle}</h2>
-        {copy.faq.filter(([q]) => q).map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+      <section className="faq" style={box}>
+        <h2>{copy.stepsTitle}</h2>
+        <ol style={{ margin: '10px 0 0', paddingInlineStart: 20, fontSize: 14, lineHeight: 1.9, color: '#c9c9c9' }}>
+          {copy.steps.map((step, i) => <li key={i}>{step}</li>)}
+        </ol>
       </section>
 
-      <p className="profile-back"><a href="/">← {( { en: 'All profiles', ur: 'تمام پروفائلز', tr: 'Tüm profiller', bn: 'সব প্রোফাইল' } as Record<string, string>)[language]}</a></p>
+      <section className="faq" style={box}>
+        <h2>{copy.mistakes}</h2>
+        <ul style={{ margin: '10px 0 0', paddingInlineStart: 20, fontSize: 14, lineHeight: 1.9, color: '#c9c9c9' }}>
+          {copy.mistakesList.map((item, i) => <li key={i}>{item}</li>)}
+        </ul>
+      </section>
+
+      <section className="siblings">
+        <h2>{copy.relatedTitle}</h2>
+        <ul>
+          <li><a href="/blog/">بلاگ اور رہنمائی</a></li>
+          <li><a href="/ur/video-chat/pk/">پاکستان کے شہر</a></li>
+          <li><a href="/ur/video-chat/ladies/">لڑکیوں سے ویڈیو چیٹ</a></li>
+          <li><a href="/ur/video-chat/night/">رات کی ویڈیو چیٹ</a></li>
+          <li><a href="/ur/video-chat/girls-number/">کال نمبر</a></li>
+          <li><a href="/ur/video-chat/whatsapp/">واٹس ایپ پر</a></li>
+        </ul>
+      </section>
+
+      <section className="faq">
+        <h2>{copy.faqTitle}</h2>
+        {copy.faq.filter(([q]) => q).map(([q, a]) => (
+          <details key={q}><summary>{q}</summary><p>{a}</p></details>
+        ))}
+      </section>
+
+      <p className="profile-back"><a href="/">← تمام پروفائلز</a></p>
       <footer className="site-footer"><span>Free Video Chat Live</span></footer>
     </div>
   );
