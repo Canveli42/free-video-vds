@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { languages, type LanguageId } from '../lib/translations';
+import { postsForIntent } from '../lib/blog-links';
 
 type Card = { _id: string; slug: string; title: string; photo: string };
 type Copy = {
@@ -13,6 +14,8 @@ const box: React.CSSProperties = { margin: '26px 0 0', maxWidth: 760 };
 export default function IntentPage({ copy, profiles, lang }: { copy: Copy; profiles: Card[]; lang: LanguageId }) {
   const language: LanguageId = 'ur';
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
+  const guides = postsForIntent(copy.h1);
+
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = dir; }, [language, dir]);
 
   const online = profiles.filter(p => p.photo);
@@ -71,10 +74,17 @@ export default function IntentPage({ copy, profiles, lang }: { copy: Copy; profi
         </ul>
       </section>
 
+      {guides.length > 0 && (
+        <section className="siblings">
+          <h2>تفصیلی رہنمائی</h2>
+          <ul>{guides.map(post => <li key={post.slug}><a href={`/blog/${post.slug}/`}>{post.title}</a></li>)}</ul>
+        </section>
+      )}
+
       <section className="siblings">
         <h2>{copy.relatedTitle}</h2>
         <ul>
-          <li><a href="/blog/">بلاگ اور رہنمائی</a></li>
+          <li><a href="/blog/">تمام تحریریں</a></li>
           <li><a href="/ur/video-chat/pk/">پاکستان کے شہر</a></li>
           <li><a href="/ur/video-chat/ladies/">لڑکیوں سے ویڈیو چیٹ</a></li>
           <li><a href="/ur/video-chat/night/">رات کی ویڈیو چیٹ</a></li>
