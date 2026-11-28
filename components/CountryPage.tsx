@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { languages, type LanguageId } from '../lib/translations';
 
 type Card = { _id: string; slug: string; title: string; photo: string };
