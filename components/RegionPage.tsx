@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { languages, type LanguageId } from '../lib/translations';
 
 type Card = { _id: string; slug: string; title: string; photo: string };
 
-type Copy = { h1: string; intro: string; faqTitle: string; faq: string[][]; ui: Record<string, string> };
+type Copy = {
+  h1: string; intro: string; factsTitle: string; facts: string[][];
+  localTitle: string; local: string[]; howToTitle: string; steps: string[];
+  tipsTitle: string; tips: string[]; guidesTitle: string;
+  faqTitle: string; faq: string[][]; ui: Record<string, string>;
+};
+
+const box: React.CSSProperties = { margin: '26px 0 0', maxWidth: 760 };
 
 export default function RegionPage({ copy, city, profiles, siblings, lang }: {
   copy: Copy; city: { slug: string; name: string; country: string; countryName: string };
@@ -58,12 +65,59 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
         ))}
       </main>
 
+      {copy.facts.length > 0 && (
+        <section className="faq" style={box}>
+          <h2>{copy.factsTitle}</h2>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {copy.facts.map(([label, value]) => (
+              <li key={label} style={{ border: '1px solid #3c3c3c', borderRadius: 10, padding: '8px 12px', fontSize: 12, lineHeight: 1.6 }}>
+                <strong style={{ display: 'block', fontSize: 11, color: '#9b9b9b', marginBottom: 3 }}>{label}</strong>
+                {value}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {copy.local.length > 0 && (
+        <section className="faq" style={box}>
+          <h2>{copy.localTitle}</h2>
+          {copy.local.map((paragraph, i) => <p key={i} style={{ margin: '10px 0 0' }}>{paragraph}</p>)}
+        </section>
+      )}
+
+      <section className="faq" style={box}>
+        <h2>{copy.howToTitle}</h2>
+        <ol style={{ margin: '10px 0 0', paddingInlineStart: 20, fontSize: 14, lineHeight: 1.9, color: '#c9c9c9' }}>
+          {copy.steps.map((step, i) => <li key={i}>{step}</li>)}
+        </ol>
+      </section>
+
+      {copy.tips.length > 0 && (
+        <section className="faq" style={box}>
+          <h2>{copy.tipsTitle}</h2>
+          <ul style={{ margin: '10px 0 0', paddingInlineStart: 20, fontSize: 14, lineHeight: 1.9, color: '#c9c9c9' }}>
+            {copy.tips.map((tip, i) => <li key={i}>{tip}</li>)}
+          </ul>
+        </section>
+      )}
+
       {siblings.length > 0 && (
         <section className="siblings">
           <h2>{copy.ui.otherCities}</h2>
           <ul>{siblings.map(s => <li key={s.slug}><a href={`/${language}/bolge/${s.slug}/`}>{s.name}</a></li>)}</ul>
         </section>
       )}
+
+      <section className="siblings">
+        <h2>{copy.guidesTitle}</h2>
+        <ul>
+          <li><a href="/blog/">{( { en: 'Guides and articles', ur: 'رہنمائی اور تحریریں', tr: 'Rehberler', bn: 'নির্দেশিকা' } as Record<string, string>)[language]}</a></li>
+          <li><a href={`/${language}/video-chat/without-registration/`}>{( { en: 'Without registration', ur: 'بغیر رجسٹریشن', tr: 'Kayıtsız', bn: 'রেজিস্ট্রেশন ছাড়া' } as Record<string, string>)[language]}</a></li>
+          <li><a href={`/${language}/video-chat/whatsapp/`}>{( { en: 'On WhatsApp', ur: 'واٹس ایپ پر', tr: 'WhatsApp üzerinden', bn: 'হোয়াটসঅ্যাপে' } as Record<string, string>)[language]}</a></li>
+          <li><a href={`/${language}/video-chat/night/`}>{( { en: 'Night hours', ur: 'رات کے اوقات', tr: 'Gece saatleri', bn: 'রাতের সময়' } as Record<string, string>)[language]}</a></li>
+        </ul>
+      </section>
 
       <section className="faq">
         <h2>{copy.faqTitle}</h2>
