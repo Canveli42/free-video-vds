@@ -56,7 +56,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'ladkiyon-se-online-baat-kaise-karein',
     title: 'لڑکیوں سے آن لائن بات کیسے کریں — پہلا پیغام',
     excerpt: 'پہلا پیغام، اجازت، اور وہ چھوٹی چیزیں جن سے گفتگو رکتی نہیں۔',
-    image: '/blog-assets/conversation.webp',
+    image: '/blog-assets/ladkiyon-baat.webp',
     imageAlt: 'آن لائن گفتگو کرتے دو افراد',
     relatedSlugs: ['video-chat-mein-pehla-message', 'ladkiyon-ke-video-call-number', 'video-chat-mein-privacy'],
     sections: [
@@ -229,7 +229,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'video-chat-mein-baat-khatam-hone-par',
     title: 'گفتگو رک گئی تو کیا کریں — کال ختم کرنے کا طریقہ',
     excerpt: 'خاموشی، ایک لفظی جواب، اور کال ختم کرنے کا درست طریقہ۔',
-    image: '/blog-assets/conversation.webp',
+    image: '/blog-assets/khamoshi.webp',
     imageAlt: 'گفتگو کے دوران خاموشی',
     relatedSlugs: ['video-chat-mein-pehla-message', 'video-chat-mein-acchi-roshni'],
     sections: [
@@ -245,7 +245,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'karachi-mein-video-chat-guide',
     title: 'کراچی میں ویڈیو چیٹ — وقت، نیٹ ورک اور محفوظ طریقہ',
     excerpt: 'کراچی کے علاقوں کے حساب سے بہتر وقت، نیٹ ورک کے مسائل اور پہلی کال کی تیاری۔',
-    image: '/blog-assets/hotspot-guide-v1-1200.webp',
+    image: '/blog-assets/karachi-guide.webp',
     imageAlt: 'شہر میں موبائل استعمال کرتے ہوئے',
     relatedSlugs: ['video-chat-kaise-karein', 'kamzoor-internet-par-video-call'],
     sections: [
@@ -262,7 +262,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'lahore-mein-video-chat-guide',
     title: 'لاہور میں ویڈیو چیٹ — شام کا وقت اور تیاری',
     excerpt: 'لاہور میں کال کا مناسب وقت، بجلی کی بندش کا حل اور پہلی گفتگو کے موضوعات۔',
-    image: '/blog-assets/wifi-guide-v1-1200.webp',
+    image: '/blog-assets/lahore-guide.webp',
     imageAlt: 'شام کے وقت موبائل پر بات',
     relatedSlugs: ['video-chat-kaise-karein', 'video-chat-mein-pehla-message'],
     sections: [
@@ -279,7 +279,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'islamabad-mein-video-chat-guide',
     title: 'اسلام آباد میں ویڈیو چیٹ — دفتری اوقات کے بعد',
     excerpt: 'اسلام آباد میں کال کا وقت، سیکٹر کے حساب سے سگنل اور پرسکون ماحول کا فائدہ۔',
-    image: '/blog-assets/conversation.webp',
+    image: '/blog-assets/islamabad-guide.webp',
     imageAlt: 'پرسکون کمرے میں ویڈیو کال',
     relatedSlugs: ['video-chat-kaise-karein', 'video-chat-mein-privacy'],
     sections: [
@@ -312,7 +312,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'video-chat-mein-naye-log-kaise-milein',
     title: 'ویڈیو چیٹ میں نئے لوگ کیسے ملیں — نئے پروفائل',
     excerpt: 'ایک ہی پروفائل پر اٹکے رہنے کے بجائے نئے لوگوں تک پہنچنے کا طریقہ۔',
-    image: '/blog-assets/conversation.webp',
+    image: '/blog-assets/naye-log.webp',
     imageAlt: 'مختلف لوگوں سے گفتگو',
     relatedSlugs: ['video-chat-se-pehle-profile-kaise-chunein', 'video-chat-mein-pehla-message'],
     sections: [
@@ -328,7 +328,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'video-chat-ke-baad-kya-karein',
     title: 'پہلی کال کے بعد کیا کریں — شکریہ اور اگلا وقت',
     excerpt: 'شکریہ، اگلا وقت، اور جب جواب نہ آئے تو کیسے پیچھا کریں۔',
-    image: '/blog-assets/conversation.webp',
+    image: '/blog-assets/baat-ke-baad.webp',
     imageAlt: 'کال کے بعد پیغام بھیجتے ہوئے',
     relatedSlugs: ['video-chat-kaise-karein', 'video-chat-mein-baat-khatam-hone-par'],
     sections: [
