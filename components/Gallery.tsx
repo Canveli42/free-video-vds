@@ -4,7 +4,7 @@ import { shuffledForSlot, SHUFFLE_INTERVAL } from '../lib/shuffle';
 import { detectLanguage, languages, languageCopy, offlineLabel, whatsappLabel, siteUi, type LanguageId } from '../lib/translations';
 import BlogSection from './BlogSection';
 import { findBlogPost } from '../lib/blog';
-export type Profile = { _id: string; title: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
+export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
 export type GalleryData = { settings: { title: string; subtitle: string; pageTitle: string; backgroundColor: string; textColor: string; frameColor: string; useClick: boolean; adImage: string; adImageRatio: number; adLink: string }; profiles: Profile[] };
 export function WhatsAppIcon() { return <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15 15 0 0 0 3 23.3L.9 31l7.9-2.1A15.2 15.2 0 1 0 16 .8Zm0 27.5a12.5 12.5 0 0 1-6.4-1.8l-.5-.3-4.7 1.3 1.3-4.6-.3-.5A12.5 12.5 0 1 1 16 28.3Zm6.8-9.4c-.4-.2-2.3-1.1-2.6-1.3-.4-.1-.6-.2-.9.2l-1.2 1.4c-.2.3-.4.3-.8.1a10.2 10.2 0 0 1-5.1-4.5c-.4-.7.4-.7 1.2-2.3.1-.2 0-.5 0-.7l-1.2-2.7c-.3-.7-.6-.6-.9-.6h-.8c-.3 0-.7.1-1 .5a4.3 4.3 0 0 0-1.3 3.1c0 1.8 1.4 3.6 1.6 3.8.2.2 2.7 4.1 6.5 5.8 2.4 1 3.4 1.1 4.6.9.8-.1 2.3-.9 2.6-1.8.3-.8.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg>; }
 function FireIcon({ side }: { side: 'left' | 'right' }) { return <svg className={`title-flame title-flame-${side}`} viewBox="0 0 48 58" aria-hidden="true"><path fill="#ff4a1c" d="M24 1C21 12 8 18 9 32 4 43 12 57 24 57c14 0 21-13 16-25-3-7-8-10-9-20-3 4-4 8-4 11C22 18 22 9 24 1Z"/><path fill="#ff9b1c" d="M25 19c-2 8-11 11-10 22 0 8 4 13 10 13 8 0 12-7 10-14-1-5-5-7-5-13-2 3-3 5-3 7-2-4-2-9-2-15Z"/><path fill="#ffe36a" d="M25 34c-2 5-5 7-5 12 0 4 2 7 5 7 4 0 6-3 6-7 0-3-2-5-3-8-1 2-2 3-2 4-1-2-1-5-1-8Z"/></svg>; }
@@ -32,7 +32,6 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const normalizedTitle = titleValue.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9ığüşöç]/g, '');
   const normalizedSubtitle = subtitleValue.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9ığüşöç]/g, '');
   const normalizedPageTitle = pageTitleValue.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9ığüşöç]/g, '');
-  // Match the default heading even when the CMS adds punctuation or emoji.
   const isAgencyHeading = !normalizedTitle || normalizedTitle.startsWith('casajans');
   const isModelsHeading = !normalizedSubtitle || normalizedSubtitle.startsWith('modelajans');
   const isHomeTitle = normalizedTitle === 'freehotvideochat';
@@ -98,11 +97,16 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     {data && cards.length === 0 && <p className="gallery-message">{ui.empty}</p>}
     <main className="gallery" aria-label={copy.portfolio} style={{ backgroundColor: data?.settings.frameColor || '#d21025', borderColor: data?.settings.frameColor || '#d21025' }}>{cards.map((profile, index) => {
       const isOffline = !profile.photo;
-      const href = isOffline ? null : destination(profile.link), Tag = href ? 'a' : 'div';
+      const href = isOffline ? null : destination(profile.link), Tag = href ? 'div' : 'div';
       const showClick = profile.actionType === 'click' || (profile.actionType !== 'whatsapp' && data?.settings.useClick === true);
-      return <Tag className={`profile${isOffline ? ' profile-offline' : ''}`} key={profile._id} style={{ animationDelay: `${index * 0.3}s` }} onClick={href ? () => trackProfileClick(profile._id) : undefined} {...(href ? { href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${profile.title || copy.portfolio} — ${ui.openProfile}` } : { 'aria-disabled': true })}>
-        {isOffline ? <><img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async"/><span className="offline-label">{offlineLabel[language]}</span></> : <img {...imgAttrs(profile.photo, '33vw', 7 / 6)} loading={index < 3 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} style={{ animationDelay: `${index * 0.3}s` }} alt={profile.title || ui.photoMissing}/>}
-        {!isOffline && <span className={`overlay${showClick ? ' click-mode' : ''}`}>{showClick ? <span className="click-label" style={{ animationDelay: `${index * 0.3}s` }}>{copy.click}</span> : <span className={`whatsapp-label${language === 'en' ? '' : ' whatsapp-label-translated'}`} style={{ animationDelay: `${index * 0.3}s` }}>{whatsappLabel[language]}<WhatsAppIcon/></span>}</span>}
+      const profilePath = `/p/${profile.slug || profile._id}`;
+      return <Tag className={`profile${isOffline ? ' profile-offline' : ''}`} key={profile._id} style={{ animationDelay: `${index * 0.3}s` }}>
+        {isOffline ? <><img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async"/><span className="offline-label">{offlineLabel[language]}</span></> : <>
+          <img {...imgAttrs(profile.photo, '33vw', 7 / 6)} loading={index < 3 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} style={{ animationDelay: `${index * 0.3}s` }} alt={profile.title || ui.photoMissing}/>
+          <a className="card-hit" href={profilePath} aria-label={`${profile.title || copy.portfolio} — ${ui.openProfile}`}/>
+          <span className={`overlay${showClick ? ' click-mode' : ''}`}>{showClick ? <span className="click-label" style={{ animationDelay: `${index * 0.3}s` }}>{copy.click}</span> : <span className={`whatsapp-label${language === 'en' ? '' : ' whatsapp-label-translated'}`} style={{ animationDelay: `${index * 0.3}s` }}>{whatsappLabel[language]}</span>}</span>
+          {href && <a className="card-wa" href={href} target="_blank" rel="noopener noreferrer" onClick={() => trackProfileClick(profile._id)} aria-label={`${profile.title || copy.portfolio} — ${whatsappLabel[language]}`}><WhatsAppIcon/></a>}
+        </>}
       </Tag>;
     })}{cards.length > 0 && Array.from({ length: (3 - cards.length % 3) % 3 }, (_, index) => <div className="profile profile-offline" key={`offline-${index}`} aria-hidden="true"><img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async"/><span className="offline-label">{offlineLabel[language]}</span></div>)}</main>
     <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage}/>
@@ -121,5 +125,3 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     </div>
   </>;
 }
-
-
