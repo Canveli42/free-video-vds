@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {DatabaseSync} from 'node:sqlite';import {createHash} from 'node:crypto';import sharp from 'sharp';
 test('server serves pages, protects panel metrics and deduplicates identical uploads',{timeout:20000},async()=>{
- const dir=mkdtempSync(tmpdir()+'/site-perf-'),base='http://127.0.0.1:3198';const seedDb=new DatabaseSync(dir+'/site.sqlite');seedDb.exec('CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL)');seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('settings','settings',JSON.stringify({title:'Preview',subtitle:'Preview',pageTitle:'Preview',backgroundColor:'#ffffff',textColor:'#111111',frameColor:'#eeeeee',useClick:true,adImage:'',adImageRatio:1,adLink:''}));seedDb.close();
+ const dir=mkdtempSync(tmpdir()+'/site-perf-'),base='http://127.0.0.1:3198';const seedDb=new DatabaseSync(dir+'/site.sqlite');seedDb.exec('CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL)');seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('settings','settings',JSON.stringify({title:'Preview',subtitle:'Preview',pageTitle:'Preview',backgroundColor:'#ffffff',textColor:'#111111',frameColor:'#eeeeee',useClick:true,adImage:'',adImageRatio:1,adLink:''}));seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('private-test-profile','profile',JSON.stringify({_id:'private-test-profile',title:'PRIVATE_PANEL_NAME_TEST',name:'PRIVATE_GENERATED_NAME_TEST',label:'PRIVATE_LABEL_TEST',age:23,slug:'private-test-profile',anon:true,region:'karachi',photo:'',link:'https://example.com/',order:0,visible:true,actionType:'click'}));seedDb.close();
  const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,DATA_DIR:dir,HOST:'127.0.0.1',PORT:'3198',PUBLIC_ORIGIN:base},stdio:['ignore','pipe','pipe']});let errors='';child.stderr.on('data',b=>errors+=b);let db;
  try{
  let ready=false;for(let i=0;i<100;i++){if(child.exitCode!==null||child.signalCode!==null)break;try{if((await fetch(base+'/api/gallery')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,50))}assert(ready,errors);
@@ -10,6 +10,8 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const sitemap=await(await fetch(base+'/sitemap.xml')).text();assert(!sitemap.includes('/blog/en/'));assert(!sitemap.includes('/blog/tr/'));assert(!sitemap.includes('/blog/bn/'));
  assert.equal((await fetch(base+'/blog/profile-se-raabta-safety-guide/')).status,404);
  assert.equal((await fetch(base+'/bn/video-chat/bd/')).status,404);assert.equal((await fetch(base+'/ur/bolge/dhaka/')).status,404);assert.equal((await fetch(base+'/en/bolge/karachi/',{redirect:'manual'})).headers.get('location'),'/ur/bolge/karachi/');
+ const publicData=await(await fetch(base+'/api/gallery')).json();const pp=publicData.profiles.find(p=>p._id==='private-test-profile');assert(pp);assert.notEqual(pp.title,'PRIVATE_PANEL_NAME_TEST');assert(!('name' in pp));assert(!('age' in pp));assert(!('label' in pp));assert(!JSON.stringify(publicData).includes('PRIVATE_PANEL_NAME_TEST'));
+ const profileHtml=await(await fetch(base+'/p/private-test-profile')).text();assert(profileHtml.includes(pp.title));assert(!profileHtml.includes('PRIVATE_PANEL_NAME_TEST'));assert(!profileHtml.includes('PRIVATE_GENERATED_NAME_TEST'));
  const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{origin:base,'content-type':'application/json',cookie},body:JSON.stringify(body)});
  assert.equal((await post('/api/casper/manage',{action:'trafficSources'})).status,401);
  const visit={visitorId:'11111111-1111-4111-8111-111111111111',acquisition:{source:'google'}};assert.equal((await post('/api/visitor',visit)).status,200);await post('/api/visitor',{...visit,acquisition:{source:'facebook'}});
@@ -17,6 +19,12 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,?)').run('test-counter',day,3);
  db.prepare('INSERT INTO views(profile_id,day,total) VALUES(?,?,?)').run('test-counter',day,8);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM public_aliases').get().n,80);
+ const alias=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get('private-test-profile').alias;assert.equal(alias,pp.title);
+ const adminHtml=await(await fetch(base+'/casper',{headers:{cookie}})).text();assert(adminHtml.includes('PRIVATE_PANEL_NAME_TEST'));
+ const added=await(await post('/api/casper/manage',{action:'add',actionType:'click'},cookie)).json();
+ const addedAlias=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get(added.id).alias;assert.notEqual(addedAlias,alias);
+ assert.equal((await post('/api/casper/manage',{action:'delete',id:added.id},cookie)).status,200);assert.equal(db.prepare('SELECT profile_id FROM public_aliases WHERE alias=?').get(addedAlias).profile_id,null);
  const counters=await(await post('/api/casper/manage',{action:'clickStats'},cookie)).json();assert.equal(counters.today['test-counter'],3);assert.equal(counters.viewsToday['test-counter'],8);
  for(const route of ['/ur/video-chat/pk/','/ur/bolge/karachi/','/chat-region.svg'])assert.equal((await fetch(base+route)).status,200,route);
  const report=await(await post('/api/casper/manage',{action:'trafficSources',range:'today'},cookie)).json();assert.equal(report.total,1);assert.equal(report.rows[0].source,'google');
