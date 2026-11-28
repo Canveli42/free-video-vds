@@ -11,7 +11,8 @@
     "start": "node server.mjs",
     "admin": "node admin.mjs",
     "test": "node --test *.test.mjs",
-    "dev": "node server.mjs"
+    "dev": "node server.mjs",
+    "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
     "compression": "^1.8.2",
