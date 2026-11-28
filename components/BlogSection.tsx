@@ -9,7 +9,7 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
   if (mode === 'hidden') return null;
   const post = mode === 'article' ? findBlogPost(slug) : undefined;
   const currentLanguage = post?.language || language;
-  const indexUrl = currentLanguage === 'ur' ? '/blog/' : `/blog/${currentLanguage}/`;
+  const indexUrl = '/blog/';
   const labels = {
     en: {name:'English', title:'English blog', latest:'Latest guides', blog:'Blog', kicker:'Practical guides for everyday life', contents:'On this page', sources:'Sources and further reading', related:'Related guides', missing:'This article is not available', all:'View all articles', read:'Read the guide', breadcrumb:'Breadcrumb', language:'Blog language'},
     ur: {name:'اردو', title:'بلاگ', latest:'بلاگ کی تازہ تحریریں', blog:'بلاگ', kicker:'پاکستانی قارئین کے لیے رہنمائی', contents:'اس تحریر میں', sources:'مزید رہنمائی', related:'متعلقہ تحریریں', missing:'یہ تحریر دستیاب نہیں', all:'تمام تحریریں دیکھیں', read:'مکمل تحریر پڑھیں', breadcrumb:'صفحے کا راستہ', language:'بلاگ کی زبان'},
@@ -18,7 +18,7 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
   };
   const t = labels[currentLanguage];
   const rtl = currentLanguage === 'ur';
-  const filteredPosts = blogPosts.filter(item => (item.language || 'ur') === currentLanguage);
+  const filteredPosts = blogPosts;
   const posts = mode === 'preview' ? filteredPosts.slice(0, 3) : filteredPosts;
   const CardHeading = mode === 'listing' ? 'h2' : 'h3';
   const ListingHeading = mode === 'listing' ? 'h1' : 'h2';
@@ -27,7 +27,6 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
   const related = curatedRelated.length ? curatedRelated : [...filteredPosts.slice(currentIndex + 1), ...filteredPosts.slice(0, currentIndex)].slice(0, 2);
 
   return <section className={`blog-section blog-${mode}`} lang={currentLanguage} dir={rtl ? 'rtl' : 'ltr'} aria-labelledby="blog-heading">
-    <nav className="blog-languages" aria-label={t.language}>{(['tr','bn','en','ur'] as const).map(lang => {const translated = post?.translationKey ? blogPosts.find(p => p.translationKey === post.translationKey && p.language === lang) : undefined; const href = translated ? `/blog/${translated.slug}/` : lang === 'ur' ? '/blog/' : `/blog/${lang}/`; return <a key={lang} href={href} lang={lang} hrefLang={lang} aria-current={currentLanguage === lang ? 'page' : undefined}>{labels[lang].name}</a>;})}</nav>
     {mode === 'article' && post ? <>
       <nav aria-label={t.breadcrumb}><a className="blog-back" href={indexUrl}>{t.blog}</a><span aria-hidden="true"> / </span><span aria-current="page">{post.title}</span></nav>
       <article className="blog-article-content">
@@ -53,10 +52,10 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
       <a className="blog-back" href={indexUrl}>{t.all}</a>
     </> : <>
       <div className="blog-heading-row">
-        <div><p className="blog-kicker">{t.kicker}</p><ListingHeading id="blog-heading">{mode === 'preview' ? t.latest : t.title}</ListingHeading></div>
+        <div><p className="blog-kicker">{t.kicker}</p><ListingHeading id="blog-heading">{t.blog}</ListingHeading></div>
         {mode === 'preview' && <a className="blog-all-link" href={indexUrl}>{t.all}</a>}
       </div>
-      <div className="blog-list">{posts.map(item => <article className="blog-card" key={item.slug}>
+      <div className="blog-list">{posts.length === 0 && <p className="blog-excerpt">نئی تحریریں جلد یہاں شائع کی جائیں گی۔</p>}{posts.map(item => <article className="blog-card" key={item.slug}>
         {item.image && <a href={`/blog/${item.slug}/`} aria-label={item.title}><img className="blog-card-image" width={1200} height={675} {...blogImage(item.image, '(max-width: 600px) calc(100vw - 56px), (max-width: 900px) 44vw, 310px')} alt={item.imageAlt || item.title} loading="lazy" decoding="async"/></a>}
         <CardHeading><a href={`/blog/${item.slug}/`}>{item.title}</a></CardHeading>
         <p>{item.excerpt}</p>

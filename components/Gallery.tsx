@@ -21,7 +21,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const [data, setData] = useState(initial);
   const [cards, setCards] = useState(initial?.profiles.filter(p => p.visible) ?? []);
   const [error, setError] = useState(initialError);
-  const [language, setLanguage] = useState<LanguageId>('en');
+  const language: LanguageId = 'ur';
   const dataRef = useRef(initial);
   const copy = languageCopy[language];
   const ui = siteUi[language];
@@ -39,15 +39,8 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const siteTabTitle = normalizedPageTitle === 'freehotvideochat' ? (blogMode === 'article' || blogMode === 'listing' ? 'Free Video Chat Live' : 'Free Video Chat Live | Browse Profiles') : normalizedPageTitle.startsWith('casajans') ? copy.agency : pageTitleValue;
   const currentBlogPost = blogMode === 'article' ? findBlogPost(blogSlug) : undefined;
   const tabTitle = blogMode === 'listing' ? `${({en:'English blog',ur:'بلاگ',tr:'Türkçe blog',bn:'বাংলা ব্লগ'})[blogLanguage]} | ${siteTabTitle}` : currentBlogPost ? `${currentBlogPost.title} | ${siteTabTitle}` : siteTabTitle;
-  const titleText = isHomeTitle ? copy.homeTitle : isAgencyHeading ? copy.agency : titleValue;
-  const subtitleText = isHomeSubtitle ? copy.homeSubtitle : isModelsHeading ? copy.models : subtitleValue;
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('cas_site_language') as LanguageId | null;
-      if (saved && languages.some(item => item.id === saved)) setLanguage(saved);
-      else setLanguage(detectLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]));
-    } catch { /* Keep English when browser storage is unavailable. */ }
-  }, []);
+  const titleText = /[\u0600-\u06ff]/.test(titleValue) ? titleValue : 'مفت ویڈیو چیٹ';
+  const subtitleText = /[\u0600-\u06ff]/.test(subtitleValue) ? subtitleValue : 'اشتہارات کے تعاون سے مفت آن لائن گفتگو';
   useEffect(() => { document.documentElement.lang = blogMode === 'article' || blogMode === 'listing' ? blogLanguage : language; }, [language, blogMode, blogLanguage]);
   useEffect(() => {
     let active = true, loading = false, lastSlot = Math.floor(Date.now() / SHUFFLE_INTERVAL), boundaryTimer = 0;
@@ -88,7 +81,6 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
           <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
           <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
         </a>
-      <label className="language-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><span className="visually-hidden">{ui.language}</span><select aria-label={ui.language} value={language} onChange={e => { const next = e.target.value as LanguageId; setLanguage(next); try { localStorage.setItem('cas_site_language', next); } catch { /* Language still changes for this visit. */ } }}>{languages.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select><span className="language-chevron" aria-hidden="true">⌄</span></label>
       </div>
       <div className="site-title"><FireIcon side="left"/>{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}<FireIcon side="right"/></div><p>{subtitleText}</p>
     </header>
@@ -120,7 +112,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio)} alt={ui.adSpace} loading="lazy" decoding="async"/>
       </a>}
     </div>}
-    <footer className="site-footer"><span>{titleText}</span><a className="site-footer-blog-link" href="/blog/" lang="ur">اردو بلاگ</a><a className="site-footer-blog-link" href="/blog/en/" lang="en">English blog</a><a className="site-footer-blog-link" href="/blog/tr/" lang="tr">Türkçe blog</a><a className="site-footer-blog-link" href="/blog/bn/" lang="bn">বাংলা ব্লগ</a></footer>
+    <footer className="site-footer"><span>{titleText}</span><a className="site-footer-blog-link" href="/blog/">بلاگ</a></footer>
     <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>
     </div>
   </>;

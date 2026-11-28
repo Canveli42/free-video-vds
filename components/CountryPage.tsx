@@ -8,11 +8,8 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
   copy: Copy; country: { code: string; name: string };
   cities: { slug: string; name: string; count: number }[]; profiles: Card[]; lang: LanguageId;
 }) {
-  const [language, setLanguage] = useState<LanguageId>(lang);
+  const language: LanguageId = 'ur';
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
-  useEffect(() => {
-    try { const s = localStorage.getItem('cas_site_language') as LanguageId | null; if (s && languages.some(l => l.id === s)) setLanguage(s); } catch { /* varsayılan */ }
-  }, []);
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = dir; }, [language, dir]);
 
   const online = profiles.filter(p => p.photo);
@@ -27,11 +24,6 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
             <img src="/favicon.svg?v=1" width="36" height="36" alt="" />
             <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
           </a>
-          <label className="language-picker">
-            <select aria-label="Dil" value={language} onChange={e => { const n = e.target.value as LanguageId; setLanguage(n); try { localStorage.setItem('cas_site_language', n); } catch { /* yedek */ } }}>
-              {languages.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
-            </select>
-          </label>
         </div>
       </header>
 
@@ -39,8 +31,7 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
         <a href="/">{( { en: 'Home', ur: 'ہوم', tr: 'Ana sayfa', bn: 'হোম' } as Record<string, string>)[language]}</a>
       </nav>
 
-      <h1>{copy.h1}</h1>
-      <p className="region-intro">{copy.intro}</p>
+      <section className="region-hero"><div><h1>{copy.h1}</h1><p className="region-intro">{copy.intro}</p></div><img src="/chat-region.svg" alt="" width="380" height="200" decoding="async" /></section>
 
       <section className="siblings">
         <h2>{copy.ui.cities}</h2>

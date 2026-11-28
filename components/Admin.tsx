@@ -22,7 +22,7 @@ async function manage(body: Record<string, unknown>) {
   return data;
 }
 type VisitorMetrics = { last30Minutes: number; yesterday: number; today: number; activeNow: number; asOf: string; lastRecordedAt?: string | null };
-type ProfileClickStats = { today: Record<string, number>; yesterday: Record<string, number>; asOf: string };
+type ProfileClickStats = { today: Record<string, number>; yesterday: Record<string, number>; viewsToday: Record<string, number>; viewsYesterday: Record<string, number>; asOf: string };
 function Editor({ profile, defaultActionType, removed, saved, notice }: { profile: Profile; defaultActionType: 'click' | 'whatsapp'; removed: (id: string) => void; saved: (profile: Profile) => void; notice: (message: string) => void }) {
   const [uploadStatus, setUploadStatus] = useState('');
   const [draft, setDraft] = useState(profile), [busy, setBusy] = useState(false), [error, setError] = useState(''), [dirty, setDirty] = useState(false);
@@ -164,7 +164,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
             className={`profile-tab${profile._id === activeProfileId ? ' active' : ''}`}
             aria-pressed={profile._id === activeProfileId}
             onClick={() => { setActiveProfileId(profile._id); setError(''); }}
-          ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Bugün ve dün alınan profil bağlantısı tıklamaları"><small>Bugün: {clickStats?.today[profile._id] ?? '—'}</small><small>Dün: {clickStats?.yesterday[profile._id] ?? '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small><small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small></button>)}
+          ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Bağlantı tıklamaları ve profil sayfası açılışları ayrı sayılır; benzersiz kişi sayısı değildir."><small>Link bugün: {clickStats ? clickStats.today[profile._id] ?? 0 : '—'}</small><small>Link dün: {clickStats ? clickStats.yesterday[profile._id] ?? 0 : '—'}</small><small className="profile-view-stat">Sayfa bugün: {clickStats ? clickStats.viewsToday?.[profile._id] ?? 0 : '—'}</small><small className="profile-view-stat">Sayfa dün: {clickStats ? clickStats.viewsYesterday?.[profile._id] ?? 0 : '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small><small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small></button>)}
         </div>
         {activeProfile
           ? <Editor key={activeProfile._id} profile={activeProfile} defaultActionType={useClick ? 'click' : 'whatsapp'} removed={removeProfile} saved={updated => setProfiles(old => old.map(item => item._id === updated._id ? updated : item))} notice={setNotice}/>
