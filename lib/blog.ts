@@ -1,3 +1,5 @@
+import { guideBlogPosts } from './blog-guides';
+
 export type BlogPost = {
   publishedAt?: string;
   language?: 'ur' | 'en' | 'tr' | 'bn';
@@ -13,6 +15,7 @@ export type BlogPost = {
 };
 
 export const blogPosts: BlogPost[] = [
+  ...guideBlogPosts,
   {
     publishedAt: '2026-11-28',
     language: 'ur',
