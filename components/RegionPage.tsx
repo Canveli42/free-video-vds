@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { languages, type LanguageId } from '../lib/translations';
+import { postsForCity } from '../lib/blog-links';
 
 type Card = { _id: string; slug: string; title: string; photo: string };
 
@@ -18,6 +19,7 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
 }) {
   const language: LanguageId = 'ur';
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
+  const guides = postsForCity(city.slug);
 
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = dir; }, [language, dir]);
 
@@ -37,15 +39,14 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
       </header>
 
       <nav className="crumbs" aria-label="breadcrumb">
-        <a href="/">{( { en: 'Home', ur: 'ہوم', tr: 'Ana sayfa', bn: 'হোম' } as Record<string, string>)[language]}</a>
-        {' › '}
+        <a href="/">ہوم</a>{' › '}
         <a href={`/${language}/video-chat/${city.country}/`}>{city.countryName}</a>
       </nav>
 
       <section className="region-hero"><div><h1>{copy.h1}</h1><p className="region-intro">{copy.intro}</p></div><img src="/chat-region.svg" alt="" width="380" height="200" decoding="async" /></section>
 
       <main className="gallery" aria-label={city.name}>
-        {ordered.length === 0 && <p className="gallery-message">{( { en: 'No profiles listed here yet.', ur: 'یہاں ابھی کوئی پروفائل نہیں۔', tr: 'Burada henüz profil yok.', bn: 'এখানে এখনো কোনো প্রোফাইল নেই।' } as Record<string, string>)[language]}</p>}
+        {ordered.length === 0 && <p className="gallery-message">یہاں ابھی کوئی پروفائل نہیں۔</p>}
         {ordered.map(p => p.photo ? (
           <a className="profile" key={p._id} href={`/p/${p.slug}`} aria-label={`${p.title} — ${copy.ui.viewProfile}`}>
             <img src={p.photo} alt={p.title} loading="lazy" decoding="async" />
@@ -60,7 +61,7 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
         {ordered.length > 0 && Array.from({ length: (3 - ordered.length % 3) % 3 }, (_, i) => (
           <div className="profile profile-offline" key={`pad-${i}`} aria-hidden="true">
             <img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async" />
-            <span className="offline-label">{( { en: 'Model Offline', ur: 'آف لائن', tr: 'Çevrimdışı', bn: 'অফলাইন' } as Record<string, string>)[language]}</span>
+            <span className="offline-label">آف لائن</span>
           </div>
         ))}
       </main>
@@ -102,6 +103,13 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
         </section>
       )}
 
+      {guides.length > 0 && (
+        <section className="siblings">
+          <h2>{copy.guidesTitle}</h2>
+          <ul>{guides.map(post => <li key={post.slug}><a href={`/blog/${post.slug}/`}>{post.title}</a></li>)}</ul>
+        </section>
+      )}
+
       {siblings.length > 0 && (
         <section className="siblings">
           <h2>{copy.ui.otherCities}</h2>
@@ -110,12 +118,13 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
       )}
 
       <section className="siblings">
-        <h2>{copy.guidesTitle}</h2>
+        <h2>مزید صفحات</h2>
         <ul>
-          <li><a href="/blog/">{( { en: 'Guides and articles', ur: 'رہنمائی اور تحریریں', tr: 'Rehberler', bn: 'নির্দেশিকা' } as Record<string, string>)[language]}</a></li>
-          <li><a href={`/${language}/video-chat/without-registration/`}>{( { en: 'Without registration', ur: 'بغیر رجسٹریشن', tr: 'Kayıtsız', bn: 'রেজিস্ট্রেশন ছাড়া' } as Record<string, string>)[language]}</a></li>
-          <li><a href={`/${language}/video-chat/whatsapp/`}>{( { en: 'On WhatsApp', ur: 'واٹس ایپ پر', tr: 'WhatsApp üzerinden', bn: 'হোয়াটসঅ্যাপে' } as Record<string, string>)[language]}</a></li>
-          <li><a href={`/${language}/video-chat/night/`}>{( { en: 'Night hours', ur: 'رات کے اوقات', tr: 'Gece saatleri', bn: 'রাতের সময়' } as Record<string, string>)[language]}</a></li>
+          <li><a href="/blog/">تمام تحریریں</a></li>
+          <li><a href={`/${language}/video-chat/without-registration/`}>بغیر رجسٹریشن</a></li>
+          <li><a href={`/${language}/video-chat/whatsapp/`}>واٹس ایپ پر</a></li>
+          <li><a href={`/${language}/video-chat/night/`}>رات کے اوقات</a></li>
+          <li><a href={`/${language}/video-chat/ladies/`}>لڑکیوں سے</a></li>
         </ul>
       </section>
 
@@ -126,7 +135,7 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
         ))}
       </section>
 
-      <p className="profile-back"><a href="/">← {( { en: 'All profiles', ur: 'تمام پروفائلز', tr: 'Tüm profiller', bn: 'সব প্রোফাইল' } as Record<string, string>)[language]}</a></p>
+      <p className="profile-back"><a href="/">← تمام پروفائلز</a></p>
       <footer className="site-footer"><span>Free Video Chat Live</span></footer>
     </div>
   );
