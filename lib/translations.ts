@@ -34,29 +34,13 @@ export const languageCopy: Record<LanguageId, { offline: string; pleaseRead: str
 };
 
 export const offlineLabel: Record<LanguageId, string> = {
-  en: 'Model Offline',
-  ur: 'آف لائن',
-  bn: 'অফলাইন',
-  hi: 'ऑफ़लाइन',
-  tr: 'Çevrimdışı',
-  ar: 'غير متصلة',
-  pa: 'ਆਫ਼ਲਾਈਨ',
-  ps: 'آفلاین',
-  id: 'Offline',
-  fa: 'آفلاین',
+  en: 'Model Offline', ur: 'آف لائن', bn: 'অফলাইন', hi: 'ऑफ़लाइन', tr: 'Çevrimdışı',
+  ar: 'غير متصلة', pa: 'ਆਫ਼ਲਾਈਨ', ps: 'آفلاین', id: 'Offline', fa: 'آفلاین',
 };
 
 export const whatsappLabel: Record<LanguageId, string> = {
-  en: 'Click WhatsApp',
-  ur: 'واٹس ایپ چیٹ',
-  bn: 'হোয়াটসঅ্যাপ',
-  hi: 'व्हाट्सऐप चैट',
-  tr: 'WhatsApp’ta',
-  ar: 'دردشة واتساب',
-  pa: 'ਵਟਸਐਪ ਚੈਟ',
-  ps: 'واټس‌اپ چټ',
-  id: 'Chat WA',
-  fa: 'چت واتساپ',
+  en: 'Click WhatsApp', ur: 'واٹس ایپ چیٹ', bn: 'হোয়াটসঅ্যাপ', hi: 'व्हाट्सऐप चैट', tr: 'WhatsApp’ta',
+  ar: 'دردشة واتساب', pa: 'ਵਟਸਐਪ ਚੈਟ', ps: 'واټس‌اپ چټ', id: 'Chat WA', fa: 'چت واتساپ',
 };
 
 export const siteUi: Record<LanguageId, { loading: string; error: string; empty: string; photoMissing: string; backToTop: string; language: string; adSpace: string; openAd: string; openProfile: string }> = {
@@ -71,3 +55,22 @@ export const siteUi: Record<LanguageId, { loading: string; error: string; empty:
   id: { loading: 'Memuat profil…', error: 'Profil tidak dapat dimuat. Silakan coba lagi sebentar lagi.', empty: 'Belum ada profil.', photoMissing: 'Foto tidak tersedia', backToTop: 'Kembali ke atas', language: 'Bahasa', adSpace: 'Iklan', openAd: 'Buka tautan iklan', openProfile: 'Buka tautan' },
   fa: { loading: 'در حال بارگذاری نمایه‌ها…', error: 'بارگذاری نمایه‌ها انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.', empty: 'هنوز نمایه‌ای وجود ندارد.', photoMissing: 'تصویر در دسترس نیست', backToTop: 'بازگشت به بالا', language: 'زبان', adSpace: 'تبلیغ', openAd: 'باز کردن پیوند تبلیغ', openProfile: 'باز کردن پیوند' },
 };
+
+export const pageUi: Record<LanguageId, {
+  home: string; allProfiles: string; hours: string; messageWa: string; openLink: string;
+  cashNote: string; noProfiles: string; cities: string; otherCities: string; viewProfile: string;
+}> = {
+  en: { home: 'Home', allProfiles: 'All profiles', hours: 'Hours', messageWa: 'Message on WhatsApp', openLink: 'Open profile', cashNote: 'Cash at the start, no advance payment.', noProfiles: 'No profiles listed here yet.', cities: 'Cities', otherCities: 'Other cities', viewProfile: 'View profile' },
+  ur: { home: 'ہوم', allProfiles: 'تمام پروفائلز', hours: 'اوقات', messageWa: 'واٹس ایپ پر پیغام بھیجیں', openLink: 'پروفائل کھولیں', cashNote: 'شروع میں نقد، ایڈوانس نہیں۔', noProfiles: 'یہاں ابھی کوئی پروفائل نہیں۔', cities: 'شہر', otherCities: 'دوسرے شہر', viewProfile: 'پروفائل دیکھیں' },
+  bn: { home: 'হোম', allProfiles: 'সব প্রোফাইল', hours: 'সময়', messageWa: 'হোয়াটসঅ্যাপে লিখুন', openLink: 'প্রোফাইল খুলুন', cashNote: 'শুরুতেই নগদ, অগ্রিম নেই।', noProfiles: 'এখানে এখনো কোনো প্রোফাইল নেই।', cities: 'শহর', otherCities: 'অন্য শহর', viewProfile: 'প্রোফাইল দেখুন' },
+  hi: { home: 'होम', allProfiles: 'सभी प्रोफ़ाइल', hours: 'समय', messageWa: 'WhatsApp पर लिखें', openLink: 'प्रोफ़ाइल खोलें', cashNote: 'शुरू में नकद, अग्रिम नहीं।', noProfiles: 'यहाँ अभी कोई प्रोफ़ाइल नहीं है।', cities: 'शहर', otherCities: 'अन्य शहर', viewProfile: 'प्रोफ़ाइल देखें' },
+  tr: { home: 'Ana sayfa', allProfiles: 'Tüm profiller', hours: 'Saatler', messageWa: 'WhatsApp\'tan yaz', openLink: 'Profili aç', cashNote: 'Başta nakit, ön ödeme yok.', noProfiles: 'Burada henüz profil yok.', cities: 'Şehirler', otherCities: 'Diğer şehirler', viewProfile: 'Profili gör' },
+  ar: { home: 'الرئيسية', allProfiles: 'كل الملفات', hours: 'الساعات', messageWa: 'راسل على واتساب', openLink: 'افتح الملف', cashNote: 'نقدًا في البداية، دون دفع مقدم.', noProfiles: 'لا توجد ملفات هنا بعد.', cities: 'المدن', otherCities: 'مدن أخرى', viewProfile: 'عرض الملف' },
+  pa: { home: 'ਹੋਮ', allProfiles: 'ਸਾਰੀਆਂ ਪ੍ਰੋਫ਼ਾਈਲਾਂ', hours: 'ਸਮਾਂ', messageWa: 'ਵਟਸਐਪ ’ਤੇ ਲਿਖੋ', openLink: 'ਪ੍ਰੋਫ਼ਾਈਲ ਖੋਲ੍ਹੋ', cashNote: 'ਸ਼ੁਰੂ ਵਿੱਚ ਨਕਦ, ਅਗਾਊਂ ਨਹੀਂ।', noProfiles: 'ਇੱਥੇ ਹਾਲੇ ਕੋਈ ਪ੍ਰੋਫ਼ਾਈਲ ਨਹੀਂ।', cities: 'ਸ਼ਹਿਰ', otherCities: 'ਹੋਰ ਸ਼ਹਿਰ', viewProfile: 'ਪ੍ਰੋਫ਼ਾਈਲ ਵੇਖੋ' },
+  ps: { home: 'کور', allProfiles: 'ټول پروفایلونه', hours: 'وختونه', messageWa: 'پر واټس‌اپ پیغام', openLink: 'پروفایل پرانیزئ', cashNote: 'په پیل کې نغدي، مخکې تادیه نه.', noProfiles: 'دلته تر اوسه پروفایل نشته.', cities: 'ښارونه', otherCities: 'نور ښارونه', viewProfile: 'پروفایل وګورئ' },
+  id: { home: 'Beranda', allProfiles: 'Semua profil', hours: 'Jam', messageWa: 'Kirim WhatsApp', openLink: 'Buka profil', cashNote: 'Tunai di awal, tanpa uang muka.', noProfiles: 'Belum ada profil di sini.', cities: 'Kota', otherCities: 'Kota lain', viewProfile: 'Lihat profil' },
+  fa: { home: 'خانه', allProfiles: 'همه نمایه‌ها', hours: 'ساعت‌ها', messageWa: 'پیام در واتساپ', openLink: 'باز کردن نمایه', cashNote: 'نقدی در ابتدا، بدون پیش‌پرداخت.', noProfiles: 'هنوز نمایه‌ای اینجا نیست.', cities: 'شهرها', otherCities: 'شهرهای دیگر', viewProfile: 'دیدن نمایه' },
+};
+
+export const uiText = (lang: LanguageId, key: keyof typeof pageUi['en']): string =>
+  pageUi[lang]?.[key] ?? pageUi.en[key];
