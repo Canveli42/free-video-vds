@@ -3,7 +3,7 @@ import { WhatsAppIcon } from './Gallery';
 import { languages, type LanguageId } from '../lib/translations';
 
 type ProfileView = {
-  _id: string; name?: string; label?: string; age?: number; photo: string; link: string;
+  _id: string; title?: string; name?: string; label?: string; age?: number; photo: string; link: string;
   actionType?: 'click' | 'whatsapp'; bio: Record<string, string>;
 };
 
@@ -16,20 +16,15 @@ function track(profileId: string) {
 }
 
 export default function ProfilePage({ profile, city, lang }: { profile: ProfileView; city: CityRef; lang: LanguageId }) {
-  const [language, setLanguage] = useState<LanguageId>(lang);
+  const language: LanguageId = 'ur';
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
   const isWhatsApp = profile.actionType !== 'click';
-  const title = profile.name || profile.label || 'Model';
+  const title = profile.title || profile.label || 'پروفائل';
+  const labels = ({ en: { free: 'Free video chat', about: 'About this profile', note: 'Free to use · Supported by advertising', home: 'Home', all: 'All profiles' }, tr: { free: 'Ücretsiz görüntülü sohbet', about: 'Profil hakkında', note: 'Ücretsiz kullanım · Reklamlarla desteklenir', home: 'Ana sayfa', all: 'Tüm profiller' }, ur: { free: 'مفت ویڈیو چیٹ', about: 'پروفائل کے بارے میں', note: 'مفت استعمال · اشتہارات کے تعاون سے', home: 'ہوم', all: 'تمام پروفائلز' }, bn: { free: 'বিনামূল্যে ভিডিও চ্যাট', about: 'প্রোফাইল সম্পর্কে', note: 'বিনামূল্যে ব্যবহার · বিজ্ঞাপনের সহায়তায়', home: 'হোম', all: 'সব প্রোফাইল' } } as Record<string, {free:string;about:string;note:string;home:string;all:string}>)[language] || {free:'Free video chat',about:'About this profile',note:'Free to use · Supported by advertising',home:'Home',all:'All profiles'};
   const cta = isWhatsApp
-    ? ({ en: 'Start video chat', ur: 'ویڈیو چیٹ شروع کریں', tr: 'Görüntülü sohbet başlat', bn: 'ভিডিও চ্যাট শুরু করুন' } as Record<string, string>)[language]
-    : ({ en: 'Open profile', ur: 'پروفائل کھولیں', tr: 'Profili aç', bn: 'প্রোফাইল খুলুন' } as Record<string, string>)[language];
+    ? ({ en: 'Start video chat', ur: 'ویڈیو چیٹ شروع کریں', tr: 'Görüntülü sohbet başlat', bn: 'ভিডিও চ্যাট শুরু করুন' } as Record<string, string>)[language] || 'Start video chat'
+    : ({ en: 'Open profile', ur: 'پروفائل کھولیں', tr: 'Profili aç', bn: 'প্রোফাইল খুলুন' } as Record<string, string>)[language] || 'Open profile';
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('cas_site_language') as LanguageId | null;
-      if (saved && languages.some(l => l.id === saved)) setLanguage(saved);
-    } catch { /* varsayılan dil kalır */ }
-  }, []);
 
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = dir; }, [language, dir]);
 
@@ -43,16 +38,11 @@ export default function ProfilePage({ profile, city, lang }: { profile: ProfileV
             <img src="/favicon.svg?v=1" width="36" height="36" alt="" />
             <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
           </a>
-          <label className="language-picker">
-            <select aria-label="Dil" value={language} onChange={e => { const next = e.target.value as LanguageId; setLanguage(next); try { localStorage.setItem('cas_site_language', next); } catch { /* dil yine değişir */ } }}>
-              {languages.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
-            </select>
-          </label>
         </div>
       </header>
 
       <nav className="crumbs" aria-label="breadcrumb">
-        <a href="/">{( { en: 'Home', ur: 'ہوم', tr: 'Ana sayfa', bn: 'হোম' } as Record<string, string>)[language]}</a>
+        <a href="/">{labels.home}</a>
         {city && <> › <a href={`/${language}/bolge/${city.slug}/`}>{city.name}</a></>}
       </nav>
 
@@ -61,28 +51,27 @@ export default function ProfilePage({ profile, city, lang }: { profile: ProfileV
           {profile.photo
             ? <img src={profile.photo} alt={title} fetchPriority="high" />
             : <img src="/model-offline-placeholder.webp" alt="" />}
-          <div className="pf-shade" />
+        </div>
+        <div className="pf-body">
+          <span className="pf-label">{labels.free}</span>
           <div className="pf-id">
             <h1>{title}</h1>
             <p className="pf-meta">
-              {profile.age && <span className="pf-age">{profile.age}</span>}
               {city && <a className="pf-city" href={`/${language}/bolge/${city.slug}/`}>{city.name}</a>}
             </p>
           </div>
-        </div>
-
-        <div className="pf-body">
-          <p className="pf-desc">{bio}</p>
+          {bio && <section className="pf-about"><h2>{labels.about}</h2><p className="pf-desc">{bio}</p></section>}
           {profile.link && (
             <a className={`pf-cta${isWhatsApp ? '' : ' pf-cta-link'}`} href={profile.link} target="_blank" rel="noopener noreferrer" onClick={() => track(profile._id)}>
               {isWhatsApp && <WhatsAppIcon />}
               <span>{cta}</span>
             </a>
           )}
+          <p className="pf-note">{labels.note}</p>
         </div>
       </article>
 
-      <p className="profile-back"><a href="/">← {( { en: 'All profiles', ur: 'تمام پروفائلز', tr: 'Tüm profiller', bn: 'সব প্রোফাইল' } as Record<string, string>)[language]}</a></p>
+      <p className="profile-back"><a href="/">← {labels.all}</a></p>
 
       <footer className="site-footer"><span>Free Video Chat Live</span></footer>
     </div>

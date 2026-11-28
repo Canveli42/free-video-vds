@@ -9,15 +9,9 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
   copy: Copy; city: { slug: string; name: string; country: string; countryName: string };
   profiles: Card[]; siblings: { slug: string; name: string }[]; lang: LanguageId;
 }) {
-  const [language, setLanguage] = useState<LanguageId>(lang);
+  const language: LanguageId = 'ur';
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('cas_site_language') as LanguageId | null;
-      if (saved && languages.some(l => l.id === saved)) setLanguage(saved);
-    } catch { /* varsayılan */ }
-  }, []);
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = dir; }, [language, dir]);
 
   const online = profiles.filter(p => p.photo);
@@ -32,11 +26,6 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
             <img src="/favicon.svg?v=1" width="36" height="36" alt="" />
             <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
           </a>
-          <label className="language-picker">
-            <select aria-label="Dil" value={language} onChange={e => { const next = e.target.value as LanguageId; setLanguage(next); try { localStorage.setItem('cas_site_language', next); } catch { /* yedek */ } }}>
-              {languages.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
-            </select>
-          </label>
         </div>
       </header>
 
@@ -46,8 +35,7 @@ export default function RegionPage({ copy, city, profiles, siblings, lang }: {
         <a href={`/${language}/video-chat/${city.country}/`}>{city.countryName}</a>
       </nav>
 
-      <h1>{copy.h1}</h1>
-      <p className="region-intro">{copy.intro}</p>
+      <section className="region-hero"><div><h1>{copy.h1}</h1><p className="region-intro">{copy.intro}</p></div><img src="/chat-region.svg" alt="" width="380" height="200" decoding="async" /></section>
 
       <main className="gallery" aria-label={city.name}>
         {ordered.length === 0 && <p className="gallery-message">{( { en: 'No profiles listed here yet.', ur: 'یہاں ابھی کوئی پروفائل نہیں۔', tr: 'Burada henüz profil yok.', bn: 'এখানে এখনো কোনো প্রোফাইল নেই।' } as Record<string, string>)[language]}</p>}
