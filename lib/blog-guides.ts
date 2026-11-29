@@ -26,7 +26,7 @@ const groups: GuideGroup[] = [
 ];
 function addGuideDepth(post: BlogPost, group: GuideGroup): BlogPost {
   const first=post.sections[0];
-  const keyPoint=first.body.split(/\n\n+/)[0];
+  const keyPoint=first.body.split(/\n\n+/)[0].replace(/[۔؟]+$/,'');
   return {
     ...post,image:group.image,imageAlt:`${group.alt}: ${post.title}`,
     sections:[
