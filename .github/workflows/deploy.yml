@@ -38,7 +38,7 @@ jobs:
       - name: Check deployment key
         id: deploy-config
         env:
-          VDS_DEPLOY_KEY: \${{ secrets.VDS_DEPLOY_KEY }}
+          VDS_DEPLOY_KEY: ${{ secrets.VDS_DEPLOY_KEY }}
         run: |
           if [ -z "$VDS_DEPLOY_KEY" ]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
@@ -50,7 +50,7 @@ jobs:
       - name: Configure SSH
         if: steps.deploy-config.outputs.enabled == 'true'
         env:
-          VDS_DEPLOY_KEY: \${{ secrets.VDS_DEPLOY_KEY }}
+          VDS_DEPLOY_KEY: ${{ secrets.VDS_DEPLOY_KEY }}
         run: |
           install -m 700 -d "$HOME/.ssh"
           printf '%s\n' "$VDS_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
