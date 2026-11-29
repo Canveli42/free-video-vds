@@ -39,4 +39,4 @@ function addGuideDepth(post: BlogPost, group: GuideGroup): BlogPost {
 }
 const legacyGroups=groups.map(group=>group.posts.map(post=>addGuideDepth(post,group)));
 const legacyGuides: BlogPost[] = Array.from({length:Math.max(...legacyGroups.map(group=>group.length))},(_,position)=>legacyGroups.flatMap(group=>group[position]?[group[position]]:[])).flat();
-export const guideBlogPosts: BlogPost[] = [...newBlogPosts,...legacyGuides];
+export const guideBlogPosts: BlogPost[] = [...newBlogPosts.slice(0,15),...legacyGuides.slice(0,5),...newBlogPosts.slice(15),...legacyGuides.slice(5)];
