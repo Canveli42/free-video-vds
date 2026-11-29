@@ -8,7 +8,7 @@ import CountryPage from './components/CountryPage';
 import IntentPage from './components/IntentPage';
 import HomeIntro from './components/HomeIntro';
 
-export default function App({ page, initial, challenge, slug, language = 'ur', profile, city, country, cities, profiles, siblings, copy, lang }: any) {
+export default function App({ page, initial, challenge, slug, language = 'ur', profile, city, country, cities, profiles, siblings, copy, lang, blogPage }: any) {
   if (page === 'admin') return <Admin initial={initial} />;
   if (page === 'login') return <Login unavailable={false} challenge={challenge} />;
   if (page === 'profile') return <ProfilePage profile={profile} city={city} lang={lang || 'ur'} settings={initial?.settings} />;
@@ -23,6 +23,7 @@ export default function App({ page, initial, challenge, slug, language = 'ur', p
         blogMode={page === 'article' ? 'article' : page === 'blog' ? 'listing' : 'preview'}
         blogSlug={slug}
         blogLanguage={language}
+        blogPage={blogPage}
       />
       {page === 'home' && <HomeIntro />}
       <VisitorTracker />

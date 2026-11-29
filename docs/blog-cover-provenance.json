@@ -109,6 +109,56 @@
         "public/blog-assets/calendar-guide-v1-1200.webp"
       ],
       "prompt": "Photorealistic-natural editorial website cover, landscape 16:9, central safe crop. Overhead editorial photograph of a weekly paper planner with seven columns of small colored blocks without readable words, capped pens, yellow sticky notes and an analog clock on a pale wood study desk, bright morning sunlight, no phone, no text or logos."
+    },
+    {
+      "name": "freevideo-call",
+      "kind": "AI-generated editorial cover; illustrative scene, not a product screenshot",
+      "files": [
+        "public/blog-assets/freevideo-call-480.webp",
+        "public/blog-assets/freevideo-call-800.webp",
+        "public/blog-assets/freevideo-call-1200.webp"
+      ],
+      "prompt": "Premium editorial photograph of a smartphone prepared for a video conversation in a warm lived-in Pakistani home, natural daylight, no readable text, no brand logos."
+    },
+    {
+      "name": "freevideo-android",
+      "kind": "AI-generated editorial cover; illustrative scene, not a product screenshot",
+      "files": [
+        "public/blog-assets/freevideo-android-480.webp",
+        "public/blog-assets/freevideo-android-800.webp",
+        "public/blog-assets/freevideo-android-1200.webp"
+      ],
+      "prompt": "Editorial close-up of a hand holding an Android-style smartphone beside a laptop, showing a generic camera and microphone permission concept, realistic light, no readable interface text or brand marks."
+    },
+    {
+      "name": "freevideo-ios",
+      "kind": "AI-generated editorial cover; illustrative scene, not a product screenshot",
+      "files": [
+        "public/blog-assets/freevideo-ios-480.webp",
+        "public/blog-assets/freevideo-ios-800.webp",
+        "public/blog-assets/freevideo-ios-1200.webp"
+      ],
+      "prompt": "Clean editorial workspace prepared for a private video meeting on a generic smartphone, soft natural light, tidy desk, no readable interface text or brand logos."
+    },
+    {
+      "name": "freevideo-wifi",
+      "kind": "AI-generated editorial cover; illustrative scene, not a product screenshot",
+      "files": [
+        "public/blog-assets/freevideo-wifi-480.webp",
+        "public/blog-assets/freevideo-wifi-800.webp",
+        "public/blog-assets/freevideo-wifi-1200.webp"
+      ],
+      "prompt": "Realistic home Wi-Fi troubleshooting scene with router and laptop in a lived-in South Asian home, daylight, no legible text or logos."
+    },
+    {
+      "name": "freevideo-privacy",
+      "kind": "AI-generated editorial cover; illustrative scene, not a product screenshot",
+      "files": [
+        "public/blog-assets/freevideo-privacy-480.webp",
+        "public/blog-assets/freevideo-privacy-800.webp",
+        "public/blog-assets/freevideo-privacy-1200.webp"
+      ],
+      "prompt": "Privacy-conscious video call preparation: a person moves personal papers out of the webcam frame before a call, calm workspace, natural light, no readable text or logos."
     }
   ]
 }

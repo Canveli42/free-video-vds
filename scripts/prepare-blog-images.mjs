@@ -35,6 +35,16 @@ for (const [name,id] of Object.entries(photos)) {
     console.log(name,width,output.length);
   }
 }
+
+// Five commissioned editorial covers for the new Urdu video-call guides.
+for (const name of ['call','android','ios','wifi','privacy']) {
+  const buffer = await readFile(`public/blog-originals/freevideo-${name}.png`);
+  for (const width of [480,800,1200]) {
+    const output = await sharp(buffer).resize(width,Math.round(width*9/16),{fit:'cover',position:'attention'}).webp({quality:80}).toBuffer();
+    await writeFile(`public/blog-assets/freevideo-${name}-${width}.webp`,output);
+    console.log(`freevideo-${name}`,width,output.length);
+  }
+}
 // Original editorial covers are committed locally, with no external image fetch.
 for (const name of ['storage','nightphoto','speaking','battery']) {
   const buffer = await readFile('public/blog-originals/'+name+'-v1.webp');

@@ -18,7 +18,7 @@ function trackProfileClick(profileId: string) {
   } catch { /* Fall through to a keepalive request. */ }
   void fetch('/api/profile-click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
 }
-export default function Gallery({ initial, initialError, blogMode = 'hidden', blogSlug, blogLanguage = 'ur' }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogSlug?: string; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn' }) {
+export default function Gallery({ initial, initialError, blogMode = 'hidden', blogSlug, blogLanguage = 'ur', blogPage = 1 }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogSlug?: string; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn'; blogPage?: number }) {
   const [data, setData] = useState(initial);
   const [cards, setCards] = useState(initial?.profiles.filter(p => p.visible) ?? []);
   const [error, setError] = useState(initialError);
@@ -100,7 +100,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         </>}
       </div>;
     })}{cards.length > 0 && Array.from({ length: (3 - cards.length % 3) % 3 }, (_, index) => <div className="profile profile-offline" key={`offline-${index}`} aria-hidden="true"><img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async"/><span className="offline-label">{offlineLabel[language]}</span></div>)}</main>
-    <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage}/>
+    <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
     <section className="reader-note" aria-labelledby="reader-note-title">
       <h2 id="reader-note-title">{copy.pleaseRead}</h2>
       <p>{copy.note}</p>

@@ -7,7 +7,7 @@ function blogImage(src: string, sizes: string) {
 
 type BlogMode = 'hidden' | 'preview' | 'listing' | 'article';
 
-export default function BlogSection({ mode, slug, language = 'ur' }: { mode: BlogMode; slug?: string; language?: 'ur' | 'en' | 'tr' | 'bn' }) {
+export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: { mode: BlogMode; slug?: string; language?: 'ur' | 'en' | 'tr' | 'bn'; page?: number }) {
   if (mode === 'hidden') return null;
   const post = mode === 'article' ? findBlogPost(slug) : undefined;
   const currentLanguage = post?.language || language;
@@ -21,7 +21,10 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
   const t = labels[currentLanguage];
   const rtl = currentLanguage === 'ur';
   const filteredPosts = blogPosts;
-  const posts = mode === 'preview' ? filteredPosts.slice(0, 3) : filteredPosts;
+  const pageSize = 20;
+  const pageCount = Math.max(1, Math.ceil(filteredPosts.length / pageSize));
+  const currentPage = Math.min(Math.max(1, page), pageCount);
+  const posts = mode === 'preview' ? filteredPosts.slice(0, 3) : filteredPosts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const CardHeading = mode === 'listing' ? 'h2' : 'h3';
   const ListingHeading = mode === 'listing' ? 'h1' : 'h2';
   const currentIndex = filteredPosts.findIndex(item => item.slug === post?.slug);
@@ -74,6 +77,7 @@ export default function BlogSection({ mode, slug, language = 'ur' }: { mode: Blo
         <p>{item.excerpt}</p>
         <a className="blog-read-link" href={`/blog/${item.slug}/`}>{t.read} <span aria-hidden="true">{rtl ? '←' : '→'}</span></a>
       </article>)}</div>
+      {mode === 'listing' && pageCount > 1 && <nav className="blog-pagination" aria-label="بلاگ کے صفحات">{currentPage > 1 ? <a rel="prev" href={currentPage === 2 ? '/blog/' : `/blog/page/${currentPage - 1}/`}>← پچھلے مضامین</a> : <span/>}<span dir="ltr">{currentPage} / {pageCount}</span>{currentPage < pageCount ? <a rel="next" href={`/blog/page/${currentPage + 1}/`}>اگلے مضامین →</a> : <span/>}</nav>}
     </>}
   </section>;
 }
