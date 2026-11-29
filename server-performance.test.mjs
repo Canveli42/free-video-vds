@@ -12,7 +12,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.equal((await fetch(base+'/blog/profile-se-raabta-safety-guide/')).status,404);
  assert.equal((await fetch(base+'/bn/video-chat/bd/')).status,404);assert.equal((await fetch(base+'/ur/bolge/dhaka/')).status,404);assert.equal((await fetch(base+'/en/bolge/karachi/',{redirect:'manual'})).headers.get('location'),'/ur/bolge/karachi/');
  const publicData=await(await fetch(base+'/api/gallery')).json();const pp=publicData.profiles.find(p=>p._id==='private-test-profile');assert(pp);assert.notEqual(pp.title,'PRIVATE_PANEL_NAME_TEST');assert(!('name' in pp));assert(!('age' in pp));assert(!('label' in pp));assert(!JSON.stringify(publicData).includes('PRIVATE_PANEL_NAME_TEST'));
- const profileHtml=await(await fetch(base+'/p/private-test-profile')).text();assert(profileHtml.includes(pp.title));assert(!profileHtml.includes('PRIVATE_PANEL_NAME_TEST'));assert(!profileHtml.includes('PRIVATE_GENERATED_NAME_TEST'));
+ const profileResponse=await fetch(base+'/p/private-test-profile',{redirect:'manual'});assert.equal(profileResponse.status,302);assert.equal(profileResponse.headers.get('location'),'https://example.com/');
  const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{origin:base,'content-type':'application/json',cookie},body:JSON.stringify(body)});
  assert.equal((await post('/api/casper/manage',{action:'trafficSources'})).status,401);
  const visit={visitorId:'11111111-1111-4111-8111-111111111111',acquisition:{source:'google'}};assert.equal((await post('/api/visitor',visit)).status,200);await post('/api/visitor',{...visit,acquisition:{source:'facebook'}});
