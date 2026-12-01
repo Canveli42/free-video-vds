@@ -1,6 +1,7 @@
 // Store a fixed source category, never complete referrer URLs or campaign identifiers.
-export const sourceLabels = {google:'Google arama',google_ads:'Google reklam',facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',bing:'Bing arama',yandex:'Yandex arama',whatsapp:'WhatsApp',telegram:'Telegram',campaign:'Diğer kampanyalar',referral:'Diğer siteler',direct:'Doğrudan / bilinmeyen'};
+export const sourceLabels = {google:'Google arama',google_ads:'Google reklam',facebook:'Facebook organik / etiketsiz',facebook_ads:'Facebook reklam',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',bing:'Bing arama',yandex:'Yandex arama',whatsapp:'WhatsApp',telegram:'Telegram',campaign:'Diğer kampanyalar',referral:'Diğer siteler',direct:'Doğrudan / bilinmeyen'};
 const clean=v=>typeof v==='string'?v.slice(0,256).trim().toLowerCase():'';
+const paidSocialMedium=v=>/^(cpc|ppc|cpm|cpv|paid|paid_social|paidsocial|paid-social|social_paid|social_cpc|display)$/.test(v);
 export function classifySource(input={}) {
   if(!input||typeof input!=='object')return 'direct';
   const src=clean(input.source),medium=clean(input.medium);
@@ -9,14 +10,16 @@ export function classifySource(input={}) {
     if(['google','googleads','adwords'].includes(src))return /^(cpc|ppc|paid|paidsearch|paid_search|display)$/.test(medium)||src!=='google'?'google_ads':'google';
     const aliases={fb:'facebook',ig:'instagram',yt:'youtube',wa:'whatsapp',tg:'telegram'};
     const key=aliases[src]||src;
-    if(['facebook','instagram','tiktok','youtube','bing','yandex','whatsapp','telegram'].includes(key))return key;
+    if(key==='facebook_ads'||key==='facebook-ads')return 'facebook_ads';
+    if(key==='facebook')return paidSocialMedium(medium)?'facebook_ads':'facebook';
+    if(['instagram','tiktok','youtube','bing','yandex','whatsapp','telegram'].includes(key))return key;
     return 'campaign';
   }
   let host;try{const u=new URL(input.referrer);if(!['http:','https:'].includes(u.protocol))return 'direct';host=u.hostname.toLowerCase()}catch{return 'direct'}
   const domain=d=>host===d||host.endsWith('.'+d);
   if(['freevideochatlive.com','freevideochatonline.com'].some(domain))return 'direct';
   if(/^(www\.)?google\.(com|com\.tr|co\.uk|de|fr|co\.in|com\.pk|com\.bd|ca|com\.au)$/.test(host))return 'google';
-  for(const [key,domains] of Object.entries({facebook:['facebook.com','fb.com'],instagram:['instagram.com'],tiktok:['tiktok.com'],youtube:['youtube.com','youtu.be'],bing:['bing.com'],yandex:['yandex.com','yandex.ru','yandex.com.tr'],whatsapp:['whatsapp.com','wa.me'],telegram:['telegram.org','t.me']}))if(domains.some(domain))return key;
+  for(const [key,domains] of Object.entries({facebook:['facebook.com','fb.com'],instagram:['instagram.com'],tiktok:['tiktok.com'],youtube:['youtube.com','youtu.be'],bing:['bing.com'],yandex:['yandex.com','yandex.ru','yandex.com.tr'],whatsapp:['whatsapp.com','wa.me'],telegram:['telegram.org','t.me']}))if(domains.some(domain))return key==='facebook'&&paidSocialMedium(medium)?'facebook_ads':key;
   return 'referral';
 }
 export function setupTraffic(db){db.exec(`CREATE TABLE IF NOT EXISTS traffic_sources(id TEXT NOT NULL,day TEXT NOT NULL,source TEXT NOT NULL,first_seen INTEGER NOT NULL,PRIMARY KEY(id,day)); CREATE INDEX IF NOT EXISTS traffic_sources_day ON traffic_sources(day); CREATE TABLE IF NOT EXISTS source_daily_archive(day TEXT NOT NULL,source TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,source)); CREATE TABLE IF NOT EXISTS traffic_meta(key TEXT PRIMARY KEY,value INTEGER NOT NULL);`);db.prepare("INSERT OR IGNORE INTO traffic_meta VALUES('started',?)").run(Date.now())}
