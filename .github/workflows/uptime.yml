@@ -1,0 +1,31 @@
+name: Free Video external uptime
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/uptime.yml'
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: free-video-uptime
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify public website from outside VDS
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if curl --fail --silent --show-error --location --connect-timeout 8 --max-time 20 --header 'Cache-Control: no-cache' https://freevideochatlive.com/ -o page.html && grep -qi 'Free Video Chat Live' page.html && grep -qi '<html' page.html; then
+              echo "Public website healthy."
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "::error::Public website unavailable after three checks."
+          exit 1

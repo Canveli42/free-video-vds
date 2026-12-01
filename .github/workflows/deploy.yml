@@ -34,6 +34,7 @@ jobs:
           node --check server.mjs
           npm test
           python3 deploy/backup_test.py
+          python3 deploy/watchdog_test.py
 
       - name: Check deployment key
         id: deploy-config

@@ -1,0 +1,17 @@
+[Unit]
+Description=Free Video local health and bounded recovery
+After=network-online.target nginx.service free-video.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /usr/local/sbin/free-video-watchdog.py
+TimeoutStartSec=120
+StateDirectory=free-video-watchdog
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+NoNewPrivileges=true

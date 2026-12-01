@@ -1,0 +1,11 @@
+[Unit]
+Description=Free Video health check every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=free-video-watchdog.service
+
+[Install]
+WantedBy=timers.target
