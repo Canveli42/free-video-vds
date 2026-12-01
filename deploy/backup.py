@@ -64,7 +64,7 @@ def snapshot(source, destination):
                 shutil.rmtree(staging)
                 raise
         for old in previous:
-            if old.stat().st_mtime < time.time() - 14 * 86400:
+            if old.stat().st_mtime < time.time() - 5 * 86400:
                 shutil.rmtree(old)
         return result
 
