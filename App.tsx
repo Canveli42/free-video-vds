@@ -7,6 +7,7 @@ import RegionPage from './components/RegionPage';
 import CountryPage from './components/CountryPage';
 import IntentPage from './components/IntentPage';
 import HomeIntro from './components/HomeIntro';
+import MetaPixelConsent from './components/MetaPixelConsent';
 
 export default function App({ page, initial, challenge, slug, language = 'ur', profile, city, country, cities, profiles, siblings, copy, lang, blogPage, intent }: any) {
   if (page === 'admin') return <Admin initial={initial} />;
@@ -25,7 +26,7 @@ export default function App({ page, initial, challenge, slug, language = 'ur', p
         blogLanguage={language}
         blogPage={blogPage}
       />
-      {page === 'home' && <HomeIntro language={language} />}
+      {page === 'home' && <><HomeIntro language={language} /><MetaPixelConsent language={language} /></>}
       <VisitorTracker />
     </>
   );
