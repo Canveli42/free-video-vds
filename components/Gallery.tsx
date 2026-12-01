@@ -10,7 +10,6 @@ import { profileDestination } from '../lib/profile-link';
 export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
 export type GalleryData = { settings: { title: string; subtitle: string; pageTitle: string; backgroundColor: string; textColor: string; frameColor: string; useClick: boolean; adImage: string; adImageRatio: number; adLink: string }; profiles: Profile[] };
 export function WhatsAppIcon() { return <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15 15 0 0 0 3 23.3L.9 31l7.9-2.1A15.2 15.2 0 1 0 16 .8Zm0 27.5a12.5 12.5 0 0 1-6.4-1.8l-.5-.3-4.7 1.3 1.3-4.6-.3-.5A12.5 12.5 0 1 1 16 28.3Zm6.8-9.4c-.4-.2-2.3-1.1-2.6-1.3-.4-.1-.6-.2-.9.2l-1.2 1.4c-.2.3-.4.3-.8.1a10.2 10.2 0 0 1-5.1-4.5c-.4-.7.4-.7 1.2-2.3.1-.2 0-.5 0-.7l-1.2-2.7c-.3-.7-.6-.6-.9-.6h-.8c-.3 0-.7.1-1 .5a4.3 4.3 0 0 0-1.3 3.1c0 1.8 1.4 3.6 1.6 3.8.2.2 2.7 4.1 6.5 5.8 2.4 1 3.4 1.1 4.6.9.8-.1 2.3-.9 2.6-1.8.3-.8.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg>; }
-function FireIcon({ side }: { side: 'left' | 'right' }) { return <svg className={`title-flame title-flame-${side}`} viewBox="0 0 48 58" aria-hidden="true"><path fill="#ff4a1c" d="M24 1C21 12 8 18 9 32 4 43 12 57 24 57c14 0 21-13 16-25-3-7-8-10-9-20-3 4-4 8-4 11C22 18 22 9 24 1Z"/><path fill="#ff9b1c" d="M25 19c-2 8-11 11-10 22 0 8 4 13 10 13 8 0 12-7 10-14-1-5-5-7-5-13-2 3-3 5-3 7-2-4-2-9-2-15Z"/><path fill="#ffe36a" d="M25 34c-2 5-5 7-5 12 0 4 2 7 5 7 4 0 6-3 6-7 0-3-2-5-3-8-1 2-2 3-2 4-1-2-1-5-1-8Z"/></svg>; }
 function destination(value: string) { try { const url = new URL(profileDestination(value)); return ['https:', 'http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
 function trackProfileClick(profileId: string) {
   const payload = JSON.stringify({ profileId });
@@ -33,7 +32,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const titleValue = data?.settings.title?.trim() || '';
   const subtitleValue = data?.settings.subtitle?.trim() || '';
   const titleText = language === 'ur' && /[\u0600-\u06ff]/.test(titleValue) ? titleValue : publicCopy.title;
-  const subtitleText = language === 'ur' && /[\u0600-\u06ff]/.test(subtitleValue) ? subtitleValue : publicCopy.subtitle;
+  const subtitleText = language === 'ur' && /[\u0600-\u06ff]/.test(subtitleValue) && !/اشتہار/.test(subtitleValue) ? subtitleValue : publicCopy.subtitle;
   const currentBlogPost = blogMode === 'article' ? findBlogPost(blogSlug) : undefined;
   const languagePath = (lang:string) => {
     if (blogMode === 'preview' || blogMode === 'hidden') return homePath(lang);
@@ -82,7 +81,11 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         </a>
         <LanguageMenu language={language} pathFor={languagePath}/>
       </div>
-      <div className="site-title"><FireIcon side="left"/>{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}<FireIcon side="right"/></div><p>{subtitleText}</p>
+      <div className="hero-intro">
+        <div className="site-title">{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}</div>
+        <p className="hero-subtitle">{subtitleText}</p>
+        <span className="hero-tagline"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m4.5 10 3.2 3.2 7.6-7.6" strokeLinecap="round" strokeLinejoin="round"/></svg>{publicCopy.tagline}</span>
+      </div>
     </header>
     {error && <p className="status error" role="status">{ui.error}</p>}
     {!data && !error && <p className="gallery-message">{ui.loading}</p>}
