@@ -2,6 +2,7 @@ import {setupUploadMaintenance,cleanUploads,protectUpload} from './upload-mainte
 import {setupMaintenance,compactHistory,compactProfileMetrics} from './maintenance.mjs';
 import {setupTraffic,recordSource,sourceReport} from './traffic.mjs';
 import express from 'express';
+import {createOperations} from './operations.mjs';
 import compression from 'compression';
 import multer from 'multer';
 import sharp from 'sharp';
@@ -33,6 +34,7 @@ app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(compressio
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY'});if(req.path.startsWith('/casper')||req.path.startsWith('/api/'))res.set('Cache-Control','no-store');if(req.path.startsWith('/casper')||req.path.startsWith('/api/casper'))res.set('X-Robots-Tag','noindex, nofollow');next()});
 app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+new URL(publicOrigin).hostname.toLowerCase())return res.redirect(301,publicOrigin+req.originalUrl);next()});
 app.use(express.json({limit:'32kb'}));
+const operations=createOperations({dataDir,db});
 const LANGS=['ur'];
 function detectLang(){return 'ur';}
 // IndexNow anahtar dosyası
@@ -73,7 +75,7 @@ try{const {username,password,botToken,botAnswer,website}=req.body;if(typeof pass
 app.post('/api/casper/logout',origin,(req,res)=>{db.prepare('DELETE FROM sessions WHERE token=?').run(hash(cookie(req)));res.clearCookie('cas_admin',{path:'/'});res.json({ok:true})});
 const string=(v,max=200)=>{if(typeof v!=='string'||v.length>max)throw Error('Alan uzunluğunu kontrol edin.');return v.trim()};
 const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');if(v.startsWith('/uploads/'))protectUpload(db,v);return v};
-app.post('/api/casper/manage',origin,auth,(req,res)=>{try{const b=req.body;if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey()));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json(clickStats());if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
+app.post('/api/casper/manage',origin,auth,(req,res)=>{try{const b=req.body;if(b.action==='health')return res.json(operations.status());if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey()));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json(clickStats());if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
 if(b.action==='add'){if(!['click','whatsapp'].includes(b.actionType))throw Error('Kart seçeneği geçersiz.');const id=crypto.randomUUID(),all=allProfiles();put(id,'profile',{_id:id,title:'Yeni profil',slug:anonSlug(id),anon:true,label:labelFor(id),name:nameFor(id),age:ageFor(id),photo:'',link:'',order:Date.now(),visible:true,actionType:b.actionType,region:pickRegion(all)});return res.json({ok:true,id})}
 if(typeof b.id!=='string'||!get(b.id)||!gallery().profiles.some(p=>p._id===b.id))return res.status(404).json({error:'Profil bulunamadı.'});if(b.action==='delete'){db.prepare("DELETE FROM records WHERE id=? AND kind='profile'").run(b.id);return res.json({ok:true})}if(b.action!=='save')throw Error('İşlem geçersiz.');if(!['click','whatsapp'].includes(b.actionType)||typeof b.visible!=='boolean'||!Number.isFinite(b.order)||b.order<0||b.order>1e15)throw Error('Profil bilgileri geçersiz.');const old=get(b.id),title=string(b.title,150);put(b.id,'profile',{...old,title,slug:old.slug||anonSlug(b.id),photo:photo(b.photo),link:profileDestination(string(b.link,2048)),order:b.order,visible:b.visible,actionType:b.actionType});res.json({ok:true})}catch(e){res.status(400).json({error:e.message})}});
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:6*1024*1024,files:1,fields:0}});
@@ -165,4 +167,4 @@ function maintainUploads(){
 }
 setTimeout(maintainUploads,60000).unref();
 setInterval(maintainUploads,3600000).unref();
-process.on('SIGTERM',()=>server.close(async()=>{await uploadCleanupTask;db.close();process.exit(0)}));
+process.on('SIGTERM',()=>server.close(async()=>{await uploadCleanupTask;operations.stop();db.close();process.exit(0)}));

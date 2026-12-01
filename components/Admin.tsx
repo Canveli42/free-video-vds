@@ -1,5 +1,6 @@
 import { uploadPhoto } from '../lib/photo-upload.mjs';
 import TrafficSources from './TrafficSources';
+import SystemHealth from './SystemHealth';
 import { useEffect, useState } from 'react';
 import type { GalleryData, Profile } from './Gallery';
 import { profileDestination } from '../lib/profile-link';
@@ -206,6 +207,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
         </form>
       </details>
       <TrafficSources/>
+      <SystemHealth/>
     </main>
   </>;
 }

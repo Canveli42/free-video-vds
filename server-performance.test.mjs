@@ -15,6 +15,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const profileResponse=await fetch(base+'/p/private-test-profile',{redirect:'manual'});assert.equal(profileResponse.status,302);assert.equal(profileResponse.headers.get('location'),'https://example.com/');
  const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{origin:base,'content-type':'application/json',cookie},body:JSON.stringify(body)});
  assert.equal((await post('/api/casper/manage',{action:'trafficSources'})).status,401);
+ assert.equal((await post('/api/casper/manage',{action:'health'})).status,401);
  const visit={visitorId:'11111111-1111-4111-8111-111111111111',acquisition:{source:'google'}};assert.equal((await post('/api/visitor',visit)).status,200);await post('/api/visitor',{...visit,acquisition:{source:'facebook'}});
  db=new DatabaseSync(dir+'/site.sqlite');const token='a'.repeat(64);db.prepare('INSERT INTO sessions VALUES(?,?)').run(createHash('sha256').update(token).digest('hex'),Date.now()+60000);const cookie='cas_admin='+token;
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -22,7 +23,8 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  db.prepare('INSERT INTO views(profile_id,day,total) VALUES(?,?,?)').run('test-counter',day,8);
  assert.equal(db.prepare('SELECT COUNT(*) n FROM public_aliases').get().n,80);
  const alias=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get('private-test-profile').alias;assert.equal(alias,pp.title);
- const adminHtml=await(await fetch(base+'/casper',{headers:{cookie}})).text();assert(adminHtml.includes('PRIVATE_PANEL_NAME_TEST'));
+ const adminHtml=await(await fetch(base+'/casper',{headers:{cookie}})).text();assert(adminHtml.includes('PRIVATE_PANEL_NAME_TEST'));assert(adminHtml.includes('Sunucu ve otomatik bakım'));
+ const health=await(await post('/api/casper/manage',{action:'health'},cookie)).json();assert.equal(health.dbOk,true);assert.equal(health.backup.retentionDays,5);
  const added=await(await post('/api/casper/manage',{action:'add',actionType:'click'},cookie)).json();
  const addedAlias=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get(added.id).alias;assert.notEqual(addedAlias,alias);
  assert.equal((await post('/api/casper/manage',{action:'delete',id:added.id},cookie)).status,200);assert.equal(db.prepare('SELECT profile_id FROM public_aliases WHERE alias=?').get(addedAlias).profile_id,null);

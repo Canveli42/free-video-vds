@@ -11,10 +11,10 @@ import HomeIntro from './components/HomeIntro';
 export default function App({ page, initial, challenge, slug, language = 'ur', profile, city, country, cities, profiles, siblings, copy, lang, blogPage }: any) {
   if (page === 'admin') return <Admin initial={initial} />;
   if (page === 'login') return <Login unavailable={false} challenge={challenge} />;
-  if (page === 'profile') return <ProfilePage profile={profile} city={city} lang={lang || 'ur'} settings={initial?.settings} />;
-  if (page === 'region') return <RegionPage copy={copy} city={city} profiles={profiles} siblings={siblings} lang={lang || 'ur'} />;
-  if (page === 'country') return <CountryPage copy={copy} country={country} cities={cities} profiles={profiles} lang={lang || 'ur'} />;
-  if (page === 'intent') return <IntentPage copy={copy} profiles={profiles} lang={lang || 'ur'} />;
+  if (page === 'profile') return <><ProfilePage profile={profile} city={city} lang={lang || 'ur'} settings={initial?.settings} /><VisitorTracker /></>;
+  if (page === 'region') return <><RegionPage copy={copy} city={city} profiles={profiles} siblings={siblings} lang={lang || 'ur'} /><VisitorTracker /></>;
+  if (page === 'country') return <><CountryPage copy={copy} country={country} cities={cities} profiles={profiles} lang={lang || 'ur'} /><VisitorTracker /></>;
+  if (page === 'intent') return <><IntentPage copy={copy} profiles={profiles} lang={lang || 'ur'} /><VisitorTracker /></>;
   return (
     <>
       <Gallery
