@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { languages, type LanguageId } from '../lib/translations';
+import LanguageMenu from './LanguageMenu';
+import { homePath, blogPath, homeCopy, topicLabel } from '../lib/public-language.mjs';
+import { languages, offlineLabel, siteUi, type LanguageId } from '../lib/translations';
 
 type Card = { _id: string; slug: string; title: string; photo: string };
 type Copy = { h1: string; intro: string; faqTitle: string; faq: string[][]; ui: Record<string, string> };
@@ -8,7 +10,8 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
   copy: Copy; country: { code: string; name: string };
   cities: { slug: string; name: string; count: number }[]; profiles: Card[]; lang: LanguageId;
 }) {
-  const language: LanguageId = 'ur';
+  const language = lang;
+  const t = homeCopy[language];
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = dir; }, [language, dir]);
 
@@ -20,15 +23,16 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
     <div className="site-page region-page" lang={language} dir={dir}>
       <header className="site-header">
         <div className="site-toolbar">
-          <a className="site-brand" href="/" aria-label="Free Video Chat Live — Home" dir="ltr">
+          <a className="site-brand" href={homePath(language)} aria-label="Free Video Chat Live — Home" dir="ltr">
             <img src="/favicon.svg?v=1" width="36" height="36" alt="" />
             <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
           </a>
+          <LanguageMenu language={language} pathFor={l=>`/${l}/video-chat/${country.code}/`}/>
         </div>
       </header>
 
       <nav className="crumbs" aria-label="breadcrumb">
-        <a href="/">ہوم</a>
+        <a href={homePath(language)}>{t.home}</a>
       </nav>
 
       <section className="region-hero"><div><h1>{copy.h1}</h1><p className="region-intro">{copy.intro}</p></div><img src="/chat-region.svg" alt="" width="380" height="200" decoding="async" /></section>
@@ -55,7 +59,7 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
         {ordered.length > 0 && Array.from({ length: (3 - ordered.length % 3) % 3 }, (_, i) => (
           <div className="profile profile-offline" key={`pad-${i}`} aria-hidden="true">
             <img src="/model-offline-placeholder.webp" alt="" loading="lazy" decoding="async" />
-            <span className="offline-label">آف لائن</span>
+            <span className="offline-label">{offlineLabel[language]}</span>
           </div>
         ))}
       </main>
@@ -65,7 +69,7 @@ export default function CountryPage({ copy, country, cities, profiles, lang }: {
         {copy.faq.filter(([q]) => q).map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
       </section>
 
-      <p className="profile-back"><a href="/">← تمام پروفائلز</a></p>
+      <p className="profile-back"><a href={homePath(language)}>← {t.all}</a></p>
       <footer className="site-footer"><span>Free Video Chat Live</span></footer>
     </div>
   );

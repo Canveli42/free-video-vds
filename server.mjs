@@ -15,6 +15,7 @@ import {render,findBlogPost,blogPosts,profileDestination} from './dist/render.mj
 import {cities,cityBySlug,countryByCode,citiesOf,countries,cityName} from './lib/regions.mjs';
 import {bioFor,anonSlug,labelFor,nameFor,ageFor,pickRegion} from './lib/autofill.mjs';
 import {pageCopy,INTENTS} from './lib/page-copy.mjs';
+import {PUBLIC_LANGS as LANGS,isPublicLang,detectPublicLanguage,homePath,homeCanonical,homeCopy,blogPath,blogPagePath,topicLabel} from './lib/public-language.mjs';
 setupTraffic(db);
 setupMaintenance(db);
 setupUploadMaintenance(db);
@@ -35,8 +36,9 @@ app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-P
 app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+new URL(publicOrigin).hostname.toLowerCase())return res.redirect(301,publicOrigin+req.originalUrl);next()});
 app.use(express.json({limit:'32kb'}));
 const operations=createOperations({dataDir,db});
-const LANGS=['ur'];
-function detectLang(){return 'ur';}
+function detectLang(req){return detectPublicLanguage(req.headers['accept-language']||'',req.headers.cookie||'');}
+const querySuffix=req=>req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'';
+function negotiated(req,res){res.vary('Accept-Language');res.vary('Cookie');res.set('Cache-Control','private, no-store');return detectLang(req);}
 // IndexNow anahtar dosyası
 app.get('/f7c1a9e4b2d6538a0c5f4e7b9d1a3c60.txt', (req, res) => res.type('text/plain').send('f7c1a9e4b2d6538a0c5f4e7b9d1a3c60'));
 // Eski Wix URL'lerini yeni sayfalara taşı: indekslenmiş ölü bağlantılar 404 yerine 301 döner.
@@ -81,11 +83,19 @@ if(typeof b.id!=='string'||!get(b.id)||!gallery().profiles.some(p=>p._id===b.id)
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:6*1024*1024,files:1,fields:0}});
 app.post('/api/casper/upload',origin,auth,upload.single('photo'),async(req,res,next)=>{try{if(!req.file)throw Error('Fotoğraf seçin.');const buffer=await sharp(req.file.buffer,{limitInputPixels:40000000,animated:false}).rotate().resize(1600,1600,{fit:'inside',withoutEnlargement:true}).webp({quality:85}).toBuffer();const name=hash(buffer)+'.webp';if(!existsSync(resolve(uploadDir,name)))writeFileSync(resolve(uploadDir,name),buffer,{mode:0o640,flag:'wx'});protectUpload(db,'/uploads/'+name);res.json({url:'/uploads/'+name})}catch{res.status(400).json({error:'JPG, PNG veya WebP fotoğraf seçin.'})}});
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-app.use((req,res,next)=>{if(/^\/blog\/(?:en|tr|bn)\/?$/.test(req.path))return res.redirect(301,'/blog/');if(req.path==='/blog')return res.redirect(301,'/blog/');if(/^\/blog\/(?:(?:en|tr|bn)\/)?[^/]+$/.test(req.path)&&!req.path.endsWith('/'))return res.redirect(301,req.path+'/'+(req.url.includes('?')?req.url.slice(req.url.indexOf('?')):''));next()});
+app.use((req,res,next)=>{
+  if(req.method!=='GET'&&req.method!=='HEAD')return next();
+  if(/^\/blog\/bn\/?$/.test(req.path))return res.redirect(301,'/blog/'+querySuffix(req));
+  if((/^\/(?:ur|en|tr)$/.test(req.path)||/^\/blog(?:\/[^/]+)*$/.test(req.path))&&!req.path.endsWith('/'))return res.redirect(301,req.path+'/'+querySuffix(req));
+  next();
+});
 app.get('/robots.txt',(req,res)=>res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /casper\nSitemap: ${publicOrigin||'http://'+req.headers.host}/sitemap.xml\n`));
 function pageUrls(){
-  const blogPageCount=Math.ceil(blogPosts.length/20);
-  const urls=['/','/blog/',...Array.from({length:Math.max(0,blogPageCount-1)},(_,i)=>'/blog/page/'+(i+2)+'/'),...blogPosts.map(p=>'/blog/'+p.slug+'/')];
+  const urls=['/','/en/','/tr/',...blogPosts.map(p=>'/blog/'+p.slug+'/')];
+  for(const lang of LANGS) {
+    const count=Math.max(1,Math.ceil(blogPosts.filter(p=>(p.language||'ur')===lang).length/20));
+    for(let page=1;page<=count;page++) urls.push(blogPagePath(lang,page));
+  }
   for(const l of LANGS) for(const c of cities) urls.push('/'+l+'/bolge/'+c.slug+'/');
   for(const l of LANGS){for(const c of countries) urls.push('/'+l+'/video-chat/'+c.code+'/');for(const i of INTENTS) urls.push('/'+l+'/video-chat/'+i+'/')}
   return [...new Set(urls)];
@@ -99,10 +109,11 @@ function shell(req,res,props,meta){
   const base=publicOrigin||'http://'+req.headers.host;
   const canonical=base+meta.canonicalPath;
   const lang=meta.lang||'en';
+  const socialImage=meta.image||base+'/blog-assets/conversation-v3-1200.webp';
   const serialized=JSON.stringify(props).replace(/</g,'\\u003c');
   const ld=(meta.schemas||[]).map(s=>`<script type="application/ld+json">${JSON.stringify(s).replace(/</g,'\\u003c')}</script>`).join('');
   const alternates=meta.alternates?meta.alternates.map(a=>`<link rel="alternate" hreflang="${a.lang}" href="${esc(base+a.path)}">`).join(''):'';
-  res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${{en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'}[lang]}"><meta property="og:type" content="${meta.type||'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(meta.image||base+'/blog-assets/conversation-v3-1200.webp')}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="robots" content="${meta.noindex?'noindex,follow':'max-image-preview:large'}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}</head><body><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="/assets/client.js?v=${assetVersions.js}"></script></body></html>`);
+  res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${{en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'}[lang]}"><meta property="og:type" content="${meta.type||'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(socialImage)}">${meta.imageAlt?`<meta property="og:image:alt" content="${esc(meta.imageAlt)}"><meta name="twitter:image:alt" content="${esc(meta.imageAlt)}">`:``}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(socialImage)}"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="robots" content="${meta.noindex?'noindex,nofollow':'max-image-preview:large'}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}</head><body><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="/assets/client.js?v=${assetVersions.js}"></script></body></html>`);
 }
 const profileView=publicProfile;
 app.get(['/p/:slug','/p/:slug/'],(req,res)=>{const p=bySlug(req.params.slug);if(!p||p.visible===false)return res.status(404).send('Profil bulunamadı.');let target;try{target=profileDestination(p.link)}catch{return res.status(404).send('Profil bağlantısı bulunamadı.')}if(!target)return res.status(404).send('Profil bağlantısı bulunamadı.');res.redirect(302,target)});
@@ -125,27 +136,65 @@ function contentPage(kind,slug,lang){
 }
 function faqSchema(copy){return {'@context':'https://schema.org','@type':'FAQPage',mainEntity:(copy.faq||[]).filter(([q])=>q).map(([q,a])=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}))}}
 function renderContent(kind,slug,req,res,forced){
-  const lang='ur';
-  const built=contentPage(kind,slug,lang);if(!built)return res.status(404).send('Sayfa bulunamadı.');
+  const lang=forced?(isPublicLang(forced)?forced:'ur'):negotiated(req,res);
+  const built=contentPage(kind,slug,lang);if(!built)return notFound(req,res,lang);
   const seg=built.kind==='region'?'bolge':'video-chat';
-  if(forced&&forced!=='ur') return res.redirect(301,'/ur/'+seg+'/'+slug+'/');
+  if(forced&&!isPublicLang(forced)) return res.redirect(301,'/ur/'+seg+'/'+slug+'/'+querySuffix(req));
+  if(!forced) return res.redirect(302,'/'+lang+'/'+seg+'/'+slug+'/'+querySuffix(req));
+  if(!req.path.endsWith('/')) return res.redirect(301,'/'+lang+'/'+seg+'/'+slug+'/'+querySuffix(req));
   const base=publicOrigin||'http://'+req.headers.host;
   const pathFor=l=>'/'+l+'/'+seg+'/'+slug+'/';
-  const crumbs=[{'@type':'ListItem',position:1,name:'ہوم',item:base+'/'}];
-  if(built.kind==='region')crumbs.push({'@type':'ListItem',position:2,name:built.payload.city.countryName,item:base+'/ur/video-chat/'+built.payload.city.country+'/'});
+  const crumbs=[{'@type':'ListItem',position:1,name:homeCopy[lang].home,item:base+homeCanonical(lang)}];
+  if(built.kind==='region')crumbs.push({'@type':'ListItem',position:2,name:built.payload.city.countryName,item:base+'/'+lang+'/video-chat/'+built.payload.city.country+'/'});
   crumbs.push({'@type':'ListItem',position:crumbs.length+1,name:built.copy.h1,item:base+pathFor(lang)});
-  shell(req,res,{page:built.kind,initial:publicGallery(),lang,...built.payload,copy:built.copy},{lang,title:built.copy.title,description:built.copy.description,canonicalPath:pathFor(lang),type:'website',alternates:[...LANGS.map(l=>({lang:l,path:pathFor(l)})),{lang:'x-default',path:pathFor('ur')}],schemas:[{'@context':'https://schema.org','@type':built.kind==='region'?'Place':'CollectionPage',name:built.copy.title,description:built.copy.description,url:base+pathFor(lang)},faqSchema(built.copy),{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs}]});
+  shell(req,res,{page:built.kind,initial:publicGallery(),lang,...built.payload,copy:built.copy},{lang,title:built.copy.title,description:built.copy.description,canonicalPath:pathFor(lang),type:'website',alternates:[...LANGS.map(l=>({lang:l,path:pathFor(l)})),{lang:'x-default',path:pathFor('en')}],schemas:[{'@context':'https://schema.org','@type':built.kind==='region'?'Place':'CollectionPage',name:built.copy.title,description:built.copy.description,url:base+pathFor(lang)},faqSchema(built.copy),{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs}]});
 }
 app.get(['/bolge/:slug','/bolge/:slug/'],(req,res)=>renderContent('bolge',req.params.slug,req,res));
 app.get(['/:lang/bolge/:slug','/:lang/bolge/:slug/'],(req,res)=>renderContent('bolge',req.params.slug,req,res,req.params.lang));
 app.get(['/video-chat/:slug','/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res));
 app.get(['/:lang/video-chat/:slug','/:lang/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res,req.params.lang));
-app.get(['/','/casper','/blog','/blog/','/blog/en','/blog/en/','/blog/tr','/blog/tr/','/blog/bn','/blog/bn/','/blog/page/:page','/blog/page/:page/','/blog/:slug','/blog/en/:slug','/blog/tr/:slug','/blog/bn/:slug'],(req,res)=>{const data=publicGallery(),url=new URL(req.originalUrl,'http://local'),path=url.pathname.replace(/\/$/,'')||'/';let props={page:'home',initial:data,language:'ur'},post;const pageMatch=path.match(/^\/blog\/page\/(\d+)$/),blogPage=pageMatch?Number(pageMatch[1]):1;const language='ur';if(pageMatch&&(blogPage<2||blogPage>Math.ceil(blogPosts.length/20)))return res.status(404).send('Blog sayfası bulunamadı.');if(path==='/casper')props=authorized(req)?{page:'admin',initial:gallery()}:{page:'login',challenge:challenge()};else if(path==='/blog'||pageMatch)props={...props,page:'blog',language:'ur',blogPage};else if(path.startsWith('/blog/')){const slug=path.slice(6);post=findBlogPost(slug);if(!post)return res.status(404).send('Yazı bulunamadı.');props={...props,page:'article',slug,language}}
-const base=publicOrigin||'http://'+req.headers.host;const canonicalPath=path==='/'?'/':path.startsWith('/blog')?path+'/':path;const canonical=base+canonicalPath;const localTitles={tr:'Günlük Yaşam ve Teknoloji Rehberleri',bn:'দৈনন্দিন জীবন ও প্রযুক্তির নির্দেশিকা'};const localDescriptions={tr:'Telefon, bilgisayar, dosya düzeni, öğrenme ve günlük dijital işler için örneklerle hazırlanmış Türkçe rehberler.',bn:'ফোন, পড়াশোনা, নথি তৈরি ও দৈনন্দিন ডিজিটাল কাজের জন্য উদাহরণসহ সহজ বাংলা নির্দেশিকা।'};const baseBlogTitle=localTitles[language]?localTitles[language]+' | Free Video Chat Live':language==='en'?'Blog | Free Video Chat Live':'ویڈیو چیٹ رہنمائی اور روزمرہ ٹپس | Free Video Chat Live';const title=post?post.title+' | Free Video Chat Live':path==='/casper'?'CAS Ajansı · Yönetim':props.page==='blog'?(blogPage>1?baseBlogTitle+' — صفحہ '+blogPage:baseBlogTitle):'پاکستان میں مفت ویڈیو چیٹ | Free Video Chat Live';const desc=post?.excerpt||(props.page==='blog'?(localDescriptions[language]||(language==='en'?'Updates and articles from Free Video Chat Live.':'پاکستان میں ویڈیو چیٹ کی آسان اردو رہنمائی: پہلا پیغام، کال کی تیاری، ڈیٹا، پرائیویسی اور دھوکے سے بچاؤ۔')):'پاکستان میں اشتہارات کے تعاون سے مفت آن لائن ویڈیو چیٹ۔ پروفائلز دیکھیں اور آن لائن رابطہ کریں۔ کوئی سبسکرپشن یا سروس فیس نہیں۔');const socialImage=post?.image?new URL(post.image,base).href:base+'/blog-assets/conversation-v3-1200.webp';const serialized=JSON.stringify(props).replace(/</g,'\\u003c');const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image:post.image?new URL(post.image,base).href:undefined,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:props.page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description:desc,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:['ur']};const ld=`<script type="application/ld+json">${JSON.stringify(schema).replace(/</g,'\\u003c')}</script>${post?`<script type="application/ld+json">${JSON.stringify({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:({en:'Blog',tr:'Blog',bn:'ব্লগ',ur:'بلاگ'})[language],item:base+'/blog/'},{'@type':'ListItem',position:2,name:post.title,item:canonical}]}).replace(/</g,'\\u003c')}</script>`:''}`;const alternates=post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>`<link rel="alternate" hreflang="${p.language}" href="${esc(base+'/blog/'+p.slug+'/')}">`).join(''):'';res.type('html').send(`<!doctype html><html lang="${path==='/casper'?'tr':'ur'}" dir="${path==='/casper'?'ltr':'rtl'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${({en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'})[props.page==='article'||props.page==='blog'?language:'en']}"><meta property="og:type" content="${post?'article':'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(socialImage)}">${post?.imageAlt?`<meta property="og:image:alt" content="${esc(post.imageAlt)}"><meta name="twitter:image:alt" content="${esc(post.imageAlt)}">`:''}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(socialImage)}">${path==='/casper'?'<meta name="robots" content="noindex,nofollow">':'<meta name="robots" content="max-image-preview:large">'}<link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}</head><body><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="/assets/client.js?v=${assetVersions.js}"></script></body></html>`) });
-function notFound(req,res){
+app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
+  const path=req.path.replace(/\/$/,'')||'/';
+  if(path==='/casper'){
+    const props=authorized(req)?{page:'admin',initial:gallery()}:{page:'login',challenge:challenge()};
+    return shell(req,res,props,{lang:'tr',title:'CAS Ajansı · Yönetim',description:'Yönetim paneli',canonicalPath:'/casper',noindex:true});
+  }
+  const isHome=path==='/'||/^\/(ur|en|tr)$/.test(path);
+  let language='ur',page='home',blogPage=1,post,slug;
+  if(isHome){
+    language=path==='/'?negotiated(req,res):path.slice(1);
+    if(path==='/'&&language!=='ur')return res.redirect(302,homePath(language)+querySuffix(req));
+  }else{
+    const listing=/^\/blog(?:\/(en|tr))?(?:\/page\/(\d+))?$/.exec(path);
+    if(listing){
+      page='blog'; language=listing[1]||'ur';blogPage=listing[2]?Number(listing[2]):1;
+      const max=Math.max(1,Math.ceil(blogPosts.filter(p=>(p.language||'ur')===language).length/20));
+      if(listing[2]&&(!Number.isSafeInteger(blogPage)||blogPage<2||blogPage>max))return notFound(req,res,language);
+    }else{
+      slug=path.slice(6);post=findBlogPost(slug);
+      if(!post)return notFound(req,res,/^\/blog\/(en|tr)\//.exec(path)?.[1]||detectLang(req));
+      page='article';language=post.language||'ur';
+    }
+  }
+  const t=homeCopy[language],base=publicOrigin||'http://'+req.headers.host;
+  const canonicalPath=page==='home'?homeCanonical(language):page==='blog'?blogPagePath(language,blogPage):'/blog/'+post.slug+'/';
+  const canonical=base+canonicalPath;
+  const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):t.seoTitle))+' | Free Video Chat Live';
+  const description=post?.excerpt||(page==='blog'?t.blogDesc:t.description);
+  const image=post?.image?new URL(post.image,base).href:undefined;
+  const alternates=page==='home'?[...LANGS.map(lang=>({lang,path:homeCanonical(lang)})),{lang:'x-default',path:'/en/'}]:page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
+  const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:LANGS};
+  const schemas=[schema];if(post)schemas.push({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:t.blog,item:base+blogPath(language)},{'@type':'ListItem',position:2,name:post.title,item:canonical}]});
+  shell(req,res,{page,initial:publicGallery(),language,slug,blogPage},{lang:language,title,description,canonicalPath,type:post?'article':'website',image,imageAlt:post?.imageAlt,alternates,schemas});
+});
+function notFound(req,res,forced){
+  const prefix=/^\/(ur|en|tr)(?:\/|$)/.exec(req.path)?.[1];
+  const lang=isPublicLang(forced)?forced:prefix||negotiated(req,res);
+  const t=homeCopy[lang];
   const base=publicOrigin||'http://'+req.headers.host;
-  const links=[['/','تمام پروفائلز'],['/blog/','بلاگ'],['/ur/video-chat/pk/','پاکستان کے شہر'],['/ur/bolge/karachi/','کراچی'],['/ur/bolge/lahore/','لاہور'],['/ur/bolge/islamabad/','اسلام آباد'],['/ur/video-chat/ladies/','لڑکیوں سے ویڈیو چیٹ'],['/ur/video-chat/whatsapp/','واٹس ایپ پر']];
-  res.status(404).type('html').send(`<!doctype html><html lang="ur" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>صفحہ نہیں ملا | Free Video Chat Live</title><meta name="robots" content="noindex,follow"><link rel="canonical" href="${esc(base+req.path)}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}"></head><body><div class="site-page region-page"><header class="site-header"><div class="site-toolbar"><a class="site-brand" href="/" dir="ltr"><img src="/favicon.svg?v=1" width="36" height="36" alt=""><span class="site-brand-wordmark"><span>FREE VIDEO</span><span class="site-brand-tagline">CHAT <span class="site-brand-live">LIVE</span></span></span></a></div></header><h1>یہ صفحہ نہیں ملا</h1><p class="region-intro">ممکن ہے یہ صفحہ ہٹا دیا گیا ہو یا پتہ غلط ہو۔ نیچے سے آگے بڑھیں۔</p><section class="siblings"><h2>مقبول صفحات</h2><ul>${links.map(([href,label])=>`<li><a href="${href}">${label}</a></li>`).join('')}</ul></section><p class="profile-back"><a href="/">← ہوم</a></p><footer class="site-footer"><span>Free Video Chat Live</span></footer></div></body></html>`);
+  const cityLabels={ur:['کراچی','لاہور','اسلام آباد'],en:['Karachi','Lahore','Islamabad'],tr:['Karachi','Lahore','Islamabad']};
+  const links=[[homePath(lang),t.all],[blogPath(lang),t.blog],['/'+lang+'/video-chat/pk/',t.countryCities],...['karachi','lahore','islamabad'].map((city,i)=>['/'+lang+'/bolge/'+city+'/',cityLabels[lang][i]]),['/'+lang+'/video-chat/ladies/',topicLabel(lang,'ladies')],['/'+lang+'/video-chat/whatsapp/',topicLabel(lang,'whatsapp')]];
+  res.status(404).type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t.notFound)} | Free Video Chat Live</title><meta name="robots" content="noindex,follow"><link rel="canonical" href="${esc(base+req.path)}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}"></head><body><div class="site-page region-page"><header class="site-header"><div class="site-toolbar"><a class="site-brand" href="${homePath(lang)}" dir="ltr"><img src="/favicon.svg?v=1" width="36" height="36" alt=""><span class="site-brand-wordmark"><span>FREE VIDEO</span><span class="site-brand-tagline">CHAT <span class="site-brand-live">LIVE</span></span></span></a></div></header><h1>${esc(t.notFound)}</h1><p class="region-intro">${esc(t.missing)}</p><section class="siblings"><h2>${esc(t.popular)}</h2><ul>${links.map(([href,label])=>`<li><a href="${href}">${label}</a></li>`).join('')}</ul></section><p class="profile-back"><a href="${homePath(lang)}">← ${esc(t.home)}</a></p><footer class="site-footer"><span>Free Video Chat Live</span></footer></div></body></html>`);
 }
 app.use((err,req,res,next)=>{console.error('Request failed',err.message);res.status(err.code==='LIMIT_FILE_SIZE'?413:500).json({error:err.code==='LIMIT_FILE_SIZE'?'Fotoğraf en fazla 6 MB olabilir.':'İşlem tamamlanamadı.'})});
 app.use((req,res)=>notFound(req,res));

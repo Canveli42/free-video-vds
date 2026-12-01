@@ -1,4 +1,5 @@
 import { blogPosts, findBlogPost } from '../lib/blog';
+import { blogPath, blogPagePath } from '../lib/public-language.mjs';
 import { citiesForPost, intentsForPost, CITY_NAMES } from '../lib/blog-links';
 
 function blogImage(src: string, sizes: string) {
@@ -11,7 +12,7 @@ export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: {
   if (mode === 'hidden') return null;
   const post = mode === 'article' ? findBlogPost(slug) : undefined;
   const currentLanguage = post?.language || language;
-  const indexUrl = '/blog/';
+  const indexUrl = blogPath(currentLanguage);
   const labels = {
     en: {name:'English', title:'English blog', latest:'Latest guides', blog:'Blog', kicker:'Practical guides for everyday life', contents:'On this page', sources:'Sources and further reading', related:'Related guides', missing:'This article is not available', all:'View all articles', read:'Read the guide', breadcrumb:'Breadcrumb', cities:'City pages', intents:'Topic pages'},
     ur: {name:'اردو', title:'بلاگ', latest:'بلاگ کی تازہ تحریریں', blog:'بلاگ', kicker:'پاکستانی قارئین کے لیے رہنمائی', contents:'اس تحریر میں', sources:'مزید رہنمائی', related:'متعلقہ تحریریں', missing:'یہ تحریر دستیاب نہیں', all:'تمام تحریریں دیکھیں', read:'مکمل تحریر پڑھیں', breadcrumb:'صفحے کا راستہ', cities:'شہر کے صفحات', intents:'موضوع کے صفحات'},
@@ -20,7 +21,7 @@ export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: {
   };
   const t = labels[currentLanguage];
   const rtl = currentLanguage === 'ur';
-  const filteredPosts = blogPosts;
+  const filteredPosts = blogPosts.filter(item => (item.language || 'ur') === currentLanguage);
   const pageSize = 20;
   const pageCount = Math.max(1, Math.ceil(filteredPosts.length / pageSize));
   const currentPage = Math.min(Math.max(1, page), pageCount);
@@ -30,8 +31,8 @@ export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: {
   const currentIndex = filteredPosts.findIndex(item => item.slug === post?.slug);
   const curatedRelated = (post?.relatedSlugs || []).map(findBlogPost).filter((item): item is NonNullable<typeof item> => !!item && (item.language || 'ur') === currentLanguage && item.slug !== post?.slug);
   const related = curatedRelated.length ? curatedRelated : [...filteredPosts.slice(currentIndex + 1), ...filteredPosts.slice(0, currentIndex)].slice(0, 2);
-  const citySlugs = post ? citiesForPost(post.slug) : [];
-  const intentTitles = post ? intentsForPost(post.slug) : [];
+  const citySlugs = post && currentLanguage === 'ur' ? citiesForPost(post.slug) : [];
+  const intentTitles = post && currentLanguage === 'ur' ? intentsForPost(post.slug) : [];
   const intentSlug = (title: string) => ({
     'بغیر رجسٹریشن ویڈیو چیٹ': 'without-registration', 'لڑکیوں سے ویڈیو چیٹ': 'ladies',
     'رات کی ویڈیو چیٹ': 'night', 'مفت ویڈیو چیٹ': 'free', 'بغیر ایپ ویڈیو چیٹ': 'no-app',
@@ -71,13 +72,13 @@ export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: {
         <div><p className="blog-kicker">{t.kicker}</p><ListingHeading id="blog-heading">{t.blog}</ListingHeading></div>
         {mode === 'preview' && <a className="blog-all-link" href={indexUrl}>{t.all}</a>}
       </div>
-      <div className="blog-list">{posts.length === 0 && <p className="blog-excerpt">نئی تحریریں جلد یہاں شائع کی جائیں گی۔</p>}{posts.map(item => <article className="blog-card" key={item.slug}>
+      <div className="blog-list">{posts.length === 0 && <p className="blog-excerpt">{({ur:'نئی تحریریں جلد یہاں شائع کی جائیں گی۔',en:'New articles will appear here soon.',tr:'Yeni yazılar yakında burada yayınlanacak.',bn:'নতুন লেখা শীঘ্রই প্রকাশিত হবে।'})[currentLanguage]}</p>}{posts.map(item => <article className="blog-card" key={item.slug}>
         {item.image && <a href={`/blog/${item.slug}/`} aria-label={item.title}><img className="blog-card-image" width={1200} height={675} {...blogImage(item.image, '(max-width: 600px) calc(100vw - 56px), (max-width: 900px) 44vw, 310px')} alt={item.imageAlt || item.title} loading="lazy" decoding="async"/></a>}
         <CardHeading><a href={`/blog/${item.slug}/`}>{item.title}</a></CardHeading>
         <p>{item.excerpt}</p>
         <a className="blog-read-link" href={`/blog/${item.slug}/`}>{t.read} <span aria-hidden="true">{rtl ? '←' : '→'}</span></a>
       </article>)}</div>
-      {mode === 'listing' && pageCount > 1 && <nav className="blog-pagination" aria-label="بلاگ کے صفحات">{currentPage > 1 ? <a rel="prev" href={currentPage === 2 ? '/blog/' : `/blog/page/${currentPage - 1}/`}>← پچھلے مضامین</a> : <span/>}<span dir="ltr">{currentPage} / {pageCount}</span>{currentPage < pageCount ? <a rel="next" href={`/blog/page/${currentPage + 1}/`}>اگلے مضامین →</a> : <span/>}</nav>}
+      {mode === 'listing' && pageCount > 1 && <nav className="blog-pagination" aria-label={t.blog}>{currentPage > 1 ? <a rel="prev" href={blogPagePath(currentLanguage,currentPage-1)}>{({ur:'← پچھلے مضامین',en:'← Previous articles',tr:'← Önceki yazılar',bn:'← আগের লেখা'})[currentLanguage]}</a> : <span/>}<span dir="ltr">{currentPage} / {pageCount}</span>{currentPage < pageCount ? <a rel="next" href={blogPagePath(currentLanguage,currentPage+1)}>{({ur:'اگلے مضامین →',en:'Next articles →',tr:'Sonraki yazılar →',bn:'পরের লেখা →'})[currentLanguage]}</a> : <span/>}</nav>}
     </>}
   </section>;
 }

@@ -164,3 +164,6 @@
 
 .blog-pagination{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:24px 0 12px;padding:14px 16px;border:1px solid #eadfe1;border-radius:10px;background:#fff;font-size:14px}.blog-pagination a{color:#9e1020;font-weight:800;text-decoration:none}.blog-pagination span[dir=ltr]{color:#655c5e;font-variant-numeric:tabular-nums}.blog-pagination a:focus-visible{outline:3px solid #bd9a54;outline-offset:3px}
 @media(max-width:480px){.blog-pagination{font-size:12px;gap:8px;padding:12px}.blog-pagination a{max-width:42%}}
+
+/* A compact, keyboard-accessible language selector on every public page. */
+.public-language-menu{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;direction:ltr}.public-language-menu a{display:inline-flex;align-items:center;min-height:34px;padding:5px 9px;border:1px solid #e2e2e2;border-radius:9px;background:#fff;color:#333;text-decoration:none;font:600 12px/1.2 system-ui,sans-serif}.public-language-menu a[aria-current=page]{background:#b9092b;color:white;border-color:#b9092b}.public-language-menu a:focus-visible{outline:2px solid #b9092b;outline-offset:2px}@media(max-width:520px){.public-language-menu{gap:3px}.public-language-menu a{padding:4px 6px;font-size:11px;min-height:32px}.site-toolbar{min-width:0;flex-wrap:wrap}}

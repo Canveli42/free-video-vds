@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { imgAttrs } from '../wix/media';
 import { shuffledForSlot, SHUFFLE_INTERVAL } from '../lib/shuffle';
-import { detectLanguage, languages, languageCopy, offlineLabel, whatsappLabel, siteUi, type LanguageId } from '../lib/translations';
+import { languages, languageCopy, offlineLabel, whatsappLabel, siteUi, type LanguageId } from '../lib/translations';
+import LanguageMenu from './LanguageMenu';
+import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
 import BlogSection from './BlogSection';
-import { findBlogPost } from '../lib/blog';
+import { findBlogPost, findBlogPostForLanguage } from '../lib/blog';
 import { profileDestination } from '../lib/profile-link';
 export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
 export type GalleryData = { settings: { title: string; subtitle: string; pageTitle: string; backgroundColor: string; textColor: string; frameColor: string; useClick: boolean; adImage: string; adImageRatio: number; adLink: string }; profiles: Profile[] };
@@ -22,27 +24,23 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const [data, setData] = useState(initial);
   const [cards, setCards] = useState(initial?.profiles.filter(p => p.visible) ?? []);
   const [error, setError] = useState(initialError);
-  const language: LanguageId = 'ur';
+  const language: LanguageId = blogLanguage === 'bn' ? 'ur' : blogLanguage;
   const dataRef = useRef(initial);
   const copy = languageCopy[language];
   const ui = siteUi[language];
   const direction = languages.find(item => item.id === language)?.dir ?? 'ltr';
-  const titleValue = data?.settings.title?.trim() ?? '';
-  const subtitleValue = data?.settings.subtitle?.trim() ?? '';
-  const pageTitleValue = data?.settings.pageTitle?.trim() || titleValue;
-  const normalizedTitle = titleValue.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9ığüşöç]/g, '');
-  const normalizedSubtitle = subtitleValue.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9ığüşöç]/g, '');
-  const normalizedPageTitle = pageTitleValue.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9ığüşöç]/g, '');
-  const isAgencyHeading = !normalizedTitle || normalizedTitle.startsWith('casajans');
-  const isModelsHeading = !normalizedSubtitle || normalizedSubtitle.startsWith('modelajans');
-  const isHomeTitle = normalizedTitle === 'freehotvideochat';
-  const isHomeSubtitle = normalizedSubtitle === 'meetourhotmodels';
-  const siteTabTitle = normalizedPageTitle === 'freehotvideochat' ? (blogMode === 'article' || blogMode === 'listing' ? 'Free Video Chat Live' : 'Free Video Chat Live | Browse Profiles') : normalizedPageTitle.startsWith('casajans') ? copy.agency : pageTitleValue;
+  const publicCopy = homeCopy[language];
+  const titleValue = data?.settings.title?.trim() || '';
+  const subtitleValue = data?.settings.subtitle?.trim() || '';
+  const titleText = language === 'ur' && /[\u0600-\u06ff]/.test(titleValue) ? titleValue : publicCopy.title;
+  const subtitleText = language === 'ur' && /[\u0600-\u06ff]/.test(subtitleValue) ? subtitleValue : publicCopy.subtitle;
   const currentBlogPost = blogMode === 'article' ? findBlogPost(blogSlug) : undefined;
-  const tabTitle = blogMode === 'listing' ? `${({en:'English blog',ur:'بلاگ',tr:'Türkçe blog',bn:'বাংলা ব্লগ'})[blogLanguage]} | ${siteTabTitle}` : currentBlogPost ? `${currentBlogPost.title} | ${siteTabTitle}` : siteTabTitle;
-  const titleText = /[\u0600-\u06ff]/.test(titleValue) ? titleValue : 'مفت ویڈیو چیٹ';
-  const subtitleText = /[\u0600-\u06ff]/.test(subtitleValue) ? subtitleValue : 'اشتہارات کے تعاون سے مفت آن لائن گفتگو';
-  useEffect(() => { document.documentElement.lang = blogMode === 'article' || blogMode === 'listing' ? blogLanguage : language; }, [language, blogMode, blogLanguage]);
+  const languagePath = (lang:string) => {
+    if (blogMode === 'preview' || blogMode === 'hidden') return homePath(lang);
+    const translated = currentBlogPost?.translationKey && findBlogPostForLanguage(currentBlogPost.translationKey,lang);
+    return translated ? '/blog/'+translated.slug+'/' : blogPath(lang);
+  };
+  useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = direction; }, [language, direction]);
   useEffect(() => {
     let active = true, loading = false, lastSlot = Math.floor(Date.now() / SHUFFLE_INTERVAL), boundaryTimer = 0;
     const slotNow = () => Math.floor(Date.now() / SHUFFLE_INTERVAL);
@@ -78,10 +76,11 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     <div className="site-page" lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
     <header className="site-header">
       <div className="site-toolbar">
-        <a className="site-brand" href="/" aria-label="Free Video Chat Live — Home" dir="ltr">
+        <a className="site-brand" href={homePath(language)} aria-label="Free Video Chat Live — Home" dir="ltr">
           <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
           <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
         </a>
+        <LanguageMenu language={language} pathFor={languagePath}/>
       </div>
       <div className="site-title"><FireIcon side="left"/>{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}<FireIcon side="right"/></div><p>{subtitleText}</p>
     </header>
@@ -111,7 +110,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio)} alt={ui.adSpace} loading="lazy" decoding="async"/>
       </a>}
     </div>}
-    <footer className="site-footer"><span>{titleText}</span><a className="site-footer-blog-link" href="/blog/">بلاگ</a></footer>
+    <footer className="site-footer"><span>{titleText}</span><a className="site-footer-blog-link" href={blogPath(language)}>{publicCopy.blog}</a></footer>
     <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>
     </div>
   </>;

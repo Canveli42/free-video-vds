@@ -1,4 +1,5 @@
 import { guideBlogPosts } from './blog-guides';
+import { restoredBlogPosts } from './restored-blog';
 
 export type BlogPost = {
   publishedAt?: string;
@@ -16,6 +17,7 @@ export type BlogPost = {
 
 export const blogPosts: BlogPost[] = [
   ...guideBlogPosts,
+  ...restoredBlogPosts,
   {
     publishedAt: '2026-11-28',
     language: 'ur',
@@ -346,3 +348,5 @@ export const blogPosts: BlogPost[] = [
 export function findBlogPost(slug: string | undefined) {
   return blogPosts.find(post => post.slug === slug);
 }
+
+export function findBlogPostForLanguage(key: string, language: string) { return blogPosts.find(post => post.translationKey === key && post.language === language); }
