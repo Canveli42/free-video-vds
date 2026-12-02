@@ -2,6 +2,7 @@ import { uploadPhoto } from '../lib/photo-upload.mjs';
 import TrafficSources from './TrafficSources';
 import SystemHealth from './SystemHealth';
 import { useEffect, useState } from 'react';
+import SupportInbox from './SupportInbox';
 import type { GalleryData, Profile } from './Gallery';
 import { profileDestination } from '../lib/profile-link';
 function contactLabel(value: string): string {
@@ -140,6 +141,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
       {metrics && <p className="visitor-metrics-note">Son sorgu: {new Date(metrics.asOf).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })} · Son ziyaret kaydı: {metrics.lastRecordedAt ? new Date(metrics.lastRecordedAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : 'Henüz yok'}</p>}
       <p className="visitor-metrics-note">Panelin anonim ziyaretçi sayımı · Aktif: son 5 dk içinde siteyi açık tutan ziyaretçi tahmini · Gün başlangıcı Türkiye saatine göredir.</p>
 
+      <SupportInbox manage={manage} />
       <section className="profile-manager" aria-labelledby="profiles-title">
         <div className="row-heading">
           <h2 id="profiles-title">Profil kartları ({profiles.length})</h2>

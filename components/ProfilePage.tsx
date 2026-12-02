@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { WhatsAppIcon } from './Gallery';
+import { WhatsAppIcon } from './PublicProfiles';
+import { SupportLinks } from './SiteSupport';
 import { languages, type LanguageId } from '../lib/translations';
 
 type ProfileView = {
@@ -73,7 +74,7 @@ export default function ProfilePage({ profile, city, lang, settings }: { profile
 
       <p className="profile-back"><a href="/">← {labels.all}</a></p>
 
-      <footer className="site-footer"><span>Free Video Chat Live</span></footer>
+      <footer className="site-footer"><span>Free Video Chat Live</span><SupportLinks language={language} /></footer>
     </div>
   );
 }

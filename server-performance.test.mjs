@@ -10,7 +10,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  for(const code of ['en','tr']){const localized=await fetch(base+'/blog/'+code+'/');assert.equal(localized.status,200);assert.match(await localized.text(),new RegExp('<html lang="'+code+'" dir="ltr"'))}const old=await fetch(base+'/blog/bn/',{redirect:'manual'});assert.equal(old.status,301);assert.equal(old.headers.get('location'),'/blog/');
  const sitemap=await(await fetch(base+'/sitemap.xml')).text();assert(sitemap.includes('/blog/en/'));assert(sitemap.includes('/blog/tr/'));assert(sitemap.includes('/en/bolge/karachi/'));assert(sitemap.includes('/tr/bolge/karachi/'));assert(!sitemap.includes('/blog/bn/'));
  assert.equal((await fetch(base+'/blog/profile-se-raabta-safety-guide/')).status,404);
- assert.equal((await fetch(base+'/bn/video-chat/bd/')).status,404);assert.equal((await fetch(base+'/ur/bolge/dhaka/')).status,404);for(const [lang,header] of [['en','en-US,en;q=0.9'],['tr','tr-TR,tr;q=0.9'],['en','de-DE']]){const root=await fetch(base+'/?utm_source=facebook',{headers:{'accept-language':header},redirect:'manual'});assert.equal(root.status,302);assert.equal(root.headers.get('location'),'/'+lang+'/?utm_source=facebook');assert.match(root.headers.get('vary'),/Accept-Language/i);const localized=await fetch(base+'/'+lang+'/');const html=await localized.text();assert.match(html,new RegExp('<html lang="'+lang+'" dir="ltr"'));assert.match(html,/hreflang="ur"/);assert.match(html,/hreflang="tr"/);assert.match(html,/hreflang="en"/);assert.match(html,lang==='tr'?/Yeni insanlarla tanış/:/Meet new people/);assert.match(html,/hero-tagline/);}
+ assert.equal((await fetch(base+'/bn/video-chat/bd/')).status,404);assert.equal((await fetch(base+'/ur/bolge/dhaka/')).status,404);for(const [lang,header] of [['en','en-US,en;q=0.9'],['tr','tr-TR,tr;q=0.9'],['en','de-DE']]){const root=await fetch(base+'/?utm_source=facebook',{headers:{'accept-language':header},redirect:'manual'});assert.equal(root.status,302);assert.equal(root.headers.get('location'),'/'+lang+'/?utm_source=facebook');assert.match(root.headers.get('vary'),/Accept-Language/i);const localized=await fetch(base+'/'+lang+'/');const html=await localized.text();assert.match(html,new RegExp('<html lang="'+lang+'" dir="ltr"'));assert.match(html,/hreflang="ur"/);assert.match(html,/hreflang="tr"/);assert.match(html,/hreflang="en"/);assert.match(html,lang==='tr'?/Görüntülü sohbet profillerini keşfet/:/Explore video chat profiles/);assert.match(html,/chat-home-intro/);assert.match(html,/chat-profile-grid/);}
  const urdu=await fetch(base+'/',{headers:{'accept-language':'ur-PK'}});assert.match(await urdu.text(),/<html lang="ur" dir="rtl"/);
  const saved=await fetch(base+'/',{redirect:'manual',headers:{'accept-language':'en-US',cookie:'fv_language=tr'}});assert.equal(saved.headers.get('location'),'/tr/');
  for(const lang of ['en','tr']){for(const path of ['/bolge/karachi/','/video-chat/pk/','/video-chat/free/']){const response=await fetch(base+'/'+lang+path,{redirect:'manual'});assert.equal(response.status,200);assert.match(await response.text(),new RegExp('<html lang="'+lang+'" dir="ltr"'));}}
@@ -23,6 +23,29 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.equal((await post('/api/casper/manage',{action:'health'})).status,401);
  const visit={visitorId:'11111111-1111-4111-8111-111111111111',acquisition:{source:'google'}};assert.equal((await post('/api/visitor',visit)).status,200);await post('/api/visitor',{...visit,acquisition:{source:'facebook'}});
  db=new DatabaseSync(dir+'/site.sqlite');const token='a'.repeat(64);db.prepare('INSERT INTO sessions VALUES(?,?)').run(createHash('sha256').update(token).digest('hex'),Date.now()+60000);const cookie='cas_admin='+token;
+ for (const lang of ['ur','en','tr']) {
+   const homepage = await (await fetch(base+'/'+lang+'/')).text();
+   assert.match(homepage,new RegExp('/'+lang+'/help/\\?profile=private-test-profile#contact'));
+   assert.doesNotMatch(homepage,/offline-label/);
+   const help = await fetch(base+'/'+lang+'/help/?profile=private-test-profile');
+   assert.equal(help.status,200);
+   const helpHtml = await help.text();
+   assert.match(helpHtml,/<section id="contact">/);
+   assert(!helpHtml.includes('PRIVATE_PANEL_NAME_TEST'));
+ }
+ assert.equal((await post('/api/support',{profileId:'missing-id',reason:'accuracy',message:''})).status,404);
+ assert.equal((await post('/api/support',{reason:'contact',message:' '})).status,400);
+ assert.equal((await post('/api/support',{profileId:'private-test-profile',reason:'contact',message:'Wrong reason'})).status,400);
+ assert.equal((await post('/api/support',{profileId:'private-test-profile',reason:'permission',message:'Please review this profile.'})).status,201);
+ assert.equal((await post('/api/casper/manage',{action:'supportInbox'})).status,401);
+ const inbox = await (await post('/api/casper/manage',{action:'supportInbox'},cookie)).json();
+ assert.equal(inbox.messages.length,1);
+ assert.equal(inbox.messages[0].profileName,pp.title);
+ assert.equal(inbox.messages[0].reason,'permission');
+ assert.equal((await post('/api/casper/manage',{action:'supportReviewed',id:inbox.messages[0].id},cookie)).status,200);
+ assert.deepEqual((await (await post('/api/casper/manage',{action:'supportInbox'},cookie)).json()).messages,[]);
+ for(let i=0;i<7;i++) assert.equal((await post('/api/support',{reason:'contact',message:'Contact test'})).status,201);
+ assert.equal((await post('/api/support',{reason:'contact',message:'Contact test'})).status,429);
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,?)').run('test-counter',day,3);
  db.prepare('INSERT INTO views(profile_id,day,total) VALUES(?,?,?)').run('test-counter',day,8);

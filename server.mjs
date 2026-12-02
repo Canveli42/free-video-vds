@@ -12,6 +12,8 @@ import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {db,get,put,gallery,publicGallery,publicProfile,dayKey,metrics,clickStats,dataDir,allProfiles,bySlug,byRegion,regionCounts,backfillProfiles} from './storage.mjs';
 import {render,findBlogPost,blogPosts,profileDestination} from './dist/render.mjs';
+import {supportCopy,supportPath} from './lib/support-copy.mjs';
+import {createSupportStore} from './lib/support-store.mjs';
 import {cities,cityBySlug,countryByCode,citiesOf,countries,cityName} from './lib/regions.mjs';
 import {bioFor,anonSlug,labelFor,nameFor,ageFor,pickRegion} from './lib/autofill.mjs';
 import {pageCopy,INTENTS} from './lib/page-copy.mjs';
@@ -36,6 +38,7 @@ app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-P
 app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+new URL(publicOrigin).hostname.toLowerCase())return res.redirect(301,publicOrigin+req.originalUrl);next()});
 app.use(express.json({limit:'32kb'}));
 const operations=createOperations({dataDir,db});
+const support=createSupportStore(db);
 function detectLang(req){return detectPublicLanguage(req.headers['accept-language']||'',req.headers.cookie||'');}
 const querySuffix=req=>req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'';
 function negotiated(req,res){res.vary('Accept-Language');res.vary('Cookie');res.set('Cache-Control','private, no-store');return detectLang(req);}
@@ -70,6 +73,20 @@ function auth(req,res,next){if(!authorized(req))return res.status(401).json({err
 function origin(req,res,next){const expected=publicOrigin||`http://${req.headers.host}`;if(req.get('origin')!==expected)return res.status(403).json({error:'İstek doğrulanamadı.'});next()}
 function challenge(){const a=1+Math.floor(Math.random()*9),b=1+Math.floor(Math.random()*9);const payload=Buffer.from(JSON.stringify({a,b,expires:Date.now()+300000,nonce:randomBytes(12).toString('hex')})).toString('base64url');return {question:`${a} + ${b} = ?`,token:payload+'.'+sign(payload)}}
 app.get('/api/gallery',(_req,res)=>res.json(publicGallery()));
+function reportProfile(id) {
+  if (typeof id !== 'string' || !id || id.length > 160) return null;
+  const profile = get(id);
+  if (profile?._id !== id || profile.visible === false) return null;
+  return { id, name: publicProfile(profile).title };
+}
+app.post('/api/support', origin, (req, res) => {
+  const { profileId, reason, message } = req.body || {};
+  const profile = reportProfile(profileId);
+  if (profileId !== undefined && !profile) return res.status(404).json({ ok: false });
+  const day = dayKey();
+  const status = support.submit({ profile, reason, message, day, rateKey: sign('support:' + day + ':' + req.ip) });
+  res.status(status).json({ ok: status === 201 });
+});
 app.post('/api/visitor',origin,(req,res)=>{const id=req.body.visitorId;if(typeof id!=='string'||!/^[a-f0-9-]{36}$/i.test(id))return res.status(400).json({error:'Kimlik geçersiz.'});db.prepare('INSERT INTO visitors(id,day,last_seen) VALUES(?,?,?) ON CONFLICT(id,day) DO UPDATE SET last_seen=excluded.last_seen').run(id,dayKey(),Date.now());if(req.body.acquisition)recordSource(db,id,dayKey(),req.body.acquisition);res.json({ok:true})});
 app.post('/api/profile-click',origin,(req,res)=>{const p=get(String(req.body.profileId));if(!p||p.visible!==true||!p.link)return res.status(400).json({error:'Profil bulunamadı.'});db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,1) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+1').run(p._id,dayKey());res.json({ok:true})});
 app.post('/api/casper/login',origin,async(req,res)=>{const ip=req.ip,now=Date.now();let a=db.prepare('SELECT * FROM attempts WHERE ip=?').get(ip);if(!a||a.expires<now){db.prepare('INSERT INTO attempts(ip,count,expires) VALUES(?,1,?) ON CONFLICT(ip) DO UPDATE SET count=1,expires=excluded.expires').run(ip,now+600000)}else{if(a.count>=8)return res.status(429).json({error:'10 dakika sonra tekrar deneyin.'});db.prepare('UPDATE attempts SET count=count+1 WHERE ip=?').run(ip)}
@@ -77,7 +94,7 @@ try{const {username,password,botToken,botAnswer,website}=req.body;if(typeof pass
 app.post('/api/casper/logout',origin,(req,res)=>{db.prepare('DELETE FROM sessions WHERE token=?').run(hash(cookie(req)));res.clearCookie('cas_admin',{path:'/'});res.json({ok:true})});
 const string=(v,max=200)=>{if(typeof v!=='string'||v.length>max)throw Error('Alan uzunluğunu kontrol edin.');return v.trim()};
 const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');if(v.startsWith('/uploads/'))protectUpload(db,v);return v};
-app.post('/api/casper/manage',origin,auth,(req,res)=>{try{const b=req.body;if(b.action==='health')return res.json(operations.status());if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey()));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json(clickStats());if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
+app.post('/api/casper/manage',origin,auth,(req,res)=>{try{const b=req.body;if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json(operations.status());if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey()));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json(clickStats());if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
 if(b.action==='add'){if(!['click','whatsapp'].includes(b.actionType))throw Error('Kart seçeneği geçersiz.');const id=crypto.randomUUID(),all=allProfiles();put(id,'profile',{_id:id,title:'Yeni profil',slug:anonSlug(id),anon:true,label:labelFor(id),name:nameFor(id),age:ageFor(id),photo:'',link:'',order:Date.now(),visible:true,actionType:b.actionType,region:pickRegion(all)});return res.json({ok:true,id})}
 if(typeof b.id!=='string'||!get(b.id)||!gallery().profiles.some(p=>p._id===b.id))return res.status(404).json({error:'Profil bulunamadı.'});if(b.action==='delete'){db.prepare("DELETE FROM records WHERE id=? AND kind='profile'").run(b.id);return res.json({ok:true})}if(b.action!=='save')throw Error('İşlem geçersiz.');if(!['click','whatsapp'].includes(b.actionType)||typeof b.visible!=='boolean'||!Number.isFinite(b.order)||b.order<0||b.order>1e15)throw Error('Profil bilgileri geçersiz.');const old=get(b.id),title=string(b.title,150);put(b.id,'profile',{...old,title,slug:old.slug||anonSlug(b.id),photo:photo(b.photo),link:profileDestination(string(b.link,2048)),order:b.order,visible:b.visible,actionType:b.actionType});res.json({ok:true})}catch(e){res.status(400).json({error:e.message})}});
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:6*1024*1024,files:1,fields:0}});
@@ -149,6 +166,18 @@ function renderContent(kind,slug,req,res,forced){
   crumbs.push({'@type':'ListItem',position:crumbs.length+1,name:built.copy.h1,item:base+pathFor(lang)});
   shell(req,res,{page:built.kind,initial:publicGallery(),lang,...built.payload,copy:built.copy},{lang,title:built.copy.title,description:built.copy.description,canonicalPath:pathFor(lang),type:'website',alternates:[...LANGS.map(l=>({lang:l,path:pathFor(l)})),{lang:'x-default',path:pathFor('en')}],schemas:[{'@context':'https://schema.org','@type':built.kind==='region'?'Place':'CollectionPage',name:built.copy.title,description:built.copy.description,url:base+pathFor(lang)},faqSchema(built.copy),{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs}]});
 }
+app.get(['/:lang/help', '/:lang/help/'], (req, res) => {
+  const { lang } = req.params;
+  if (!isPublicLang(lang)) return notFound(req, res, lang);
+  const copy = supportCopy[lang];
+  const reportedProfile = reportProfile(req.query.profile);
+  res.set('Cache-Control', 'private, no-store');
+  return shell(req, res, { page: 'support', language: lang, reportedProfile }, {
+    lang, title: copy.help + ' | Free Video Chat Live', description: copy.conduct,
+    canonicalPath: supportPath(lang), noindex: req.query.profile !== undefined,
+    alternates: LANGS.map(l => ({ lang: l, path: supportPath(l) })),
+  });
+});
 app.get(['/bolge/:slug','/bolge/:slug/'],(req,res)=>renderContent('bolge',req.params.slug,req,res));
 app.get(['/:lang/bolge/:slug','/:lang/bolge/:slug/'],(req,res)=>renderContent('bolge',req.params.slug,req,res,req.params.lang));
 app.get(['/video-chat/:slug','/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res));
@@ -180,7 +209,7 @@ app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/b
   const canonicalPath=page==='home'?homeCanonical(language):page==='blog'?blogPagePath(language,blogPage):'/blog/'+post.slug+'/';
   const canonical=base+canonicalPath;
   const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):t.seoTitle))+' | Free Video Chat Live';
-  const description=post?.excerpt||(page==='blog'?t.blogDesc:t.description);
+  const description=post?.excerpt||(page==='blog'?t.blogDesc:supportCopy[language].intro);
   const image=post?.image?new URL(post.image,base).href:undefined;
   const alternates=page==='home'?[...LANGS.map(lang=>({lang,path:homeCanonical(lang)})),{lang:'x-default',path:'/en/'}]:page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
   const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:LANGS};
