@@ -5,3 +5,4 @@ data/
 *.sqlite*
 seed.json
 public/images/imported/
+__pycache__/
