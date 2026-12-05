@@ -20,6 +20,25 @@ const ipToInt = ip => {
   return n >>> 0;
 };
 
+const ip6ToBig = ip => {
+  const t = String(ip).toLowerCase().split('%')[0];
+  const parts = t.split('::');
+  const a = parts[0] ? parts[0].split(':').filter(Boolean) : [];
+  const b = parts[1] !== undefined ? (parts[1] ? parts[1].split(':').filter(Boolean) : []) : null;
+  const all = b === null ? a : [...a, ...Array(8 - a.length - b.length).fill('0'), ...b];
+  if (all.length !== 8) return null;
+  let n = 0n;
+  for (const p of all) { const v = parseInt(p, 16); if (!Number.isFinite(v)) return null; n = (n << 16n) | BigInt(v); }
+  return n;
+};
+
+const parse6 = line => {
+  const p = line.split('-');
+  const s6 = ip6ToBig(p[0]), e6 = ip6ToBig(p[1]);
+  if (s6 === null || e6 === null || e6 < s6) return null;
+  return [s6, e6];
+};
+
 const maskOf = bits => bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
 
 // Satır ya "a.b.c.d/e" (CIDR) ya "baslangic-bitis" (aralık) olabilir.
@@ -39,6 +58,10 @@ function parseLine(line) {
 }
 
 export function clientIp(req) {
+  const cf = String(req.headers['cf-connecting-ip'] || '').trim();
+  if (cf) return cf.replace(/^::ffff:/, '');
+  const xr = String(req.headers['x-real-ip'] || '').trim();
+  if (xr) return xr.replace(/^::ffff:/, '');
   const sock = String(req.socket?.remoteAddress || '');
   const loop = sock === '127.0.0.1' || sock === '::1' || sock === '::ffff:127.0.0.1';
   const xff = String(req.headers['x-forwarded-for'] || '');
@@ -56,7 +79,7 @@ function hosting(dataDir) {
   for (const raw of readFileSync(file, 'utf8').split('\n')) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
-    if (line.includes(':')) { v6.push(line.toLowerCase()); continue; }
+    if (line.includes(':')) { const p6 = parse6(line); if (p6) v6.push(p6); continue; }
     const r = parseLine(line);
     if (r) v4.push(r);
   }
@@ -64,10 +87,10 @@ function hosting(dataDir) {
   return cache;
 }
 
-function isHosting(ip, dataDir) {
+export function isHosting(ip, dataDir) {
   if (!ip) return false;
   const c = hosting(dataDir);
-  if (ip.includes(':')) return c.v6.some(p => ip.toLowerCase().startsWith(p));
+  if (ip.includes(':')) { const n6 = ip6ToBig(ip); return n6 === null ? false : c.v6.some(([a6, b6]) => n6 >= a6 && n6 <= b6); }
   const n = ipToInt(ip);
   if (n === null) return false;
   return c.v4.some(([s, e]) => n >= s && n <= e);
@@ -79,7 +102,7 @@ function classify(req, dataDir) {
   if (q.money === '1') return {v: 'money', r: 'override'};
   const ua = String(req.headers['user-agent'] || '');
   const ref = String(req.headers.referer || req.headers.referrer || '');
-  const ip = clientIp(req);
+  const ip = String(q.ip || '').trim() || clientIp(req);
   if (!ua) return {v: 'safe', r: 'no-ua'};
   if (BOT_UA.test(ua)) return {v: 'safe', r: 'meta-bot'};
   if (CRAWLER_UA.test(ua)) return {v: 'safe', r: 'crawler'};
