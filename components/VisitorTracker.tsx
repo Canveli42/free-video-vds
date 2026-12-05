@@ -21,6 +21,9 @@ export default function VisitorTracker() {
     const params = new URLSearchParams(window.location.search);
     let referrer = ''; try { referrer = new URL(document.referrer).origin; } catch {}
     const acquisition = { referrer, source: (params.get('utm_source') || '').slice(0,256), medium: (params.get('utm_medium') || '').slice(0,256), googleAd: params.has('gclid') || params.has('gbraid') || params.has('wbraid') };
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const isEntry = (!navigation || navigation.type === 'navigate') && referrer !== window.location.origin;
+    let pendingEntry = isEntry ? randomId() : undefined;
     let busy = false, stopped = false, timer = 0, failures = 0, lastSuccess = 0;
     const schedule = (delay: number) => {
       window.clearTimeout(timer);
@@ -32,7 +35,7 @@ export default function VisitorTracker() {
       // Share successful heartbeats across tabs; failed writes never mark a visit as saved.
       try { lastSuccess = Math.max(lastSuccess, Number(localStorage.getItem(LAST_SUCCESS_KEY)) || 0); } catch {}
       const elapsed = Date.now() - lastSuccess;
-      if (elapsed >= 0 && elapsed < INTERVAL) { schedule(INTERVAL - elapsed + 500); return; }
+      if (!pendingEntry && elapsed >= 0 && elapsed < INTERVAL) { schedule(INTERVAL - elapsed + 500); return; }
       busy = true;
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 15_000);
@@ -40,12 +43,14 @@ export default function VisitorTracker() {
         const response = await fetch('/api/visitor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ visitorId: id, acquisition }),
+          body: JSON.stringify({ visitorId: id, acquisition, entryId: pendingEntry }),
+          keepalive: Boolean(pendingEntry),
           signal: controller.signal
         });
         if (!response.ok) throw new Error('Visit not saved');
         const result = await response.json();
         if (result.ok !== true) throw new Error('Visit not saved');
+        pendingEntry = undefined;
         failures = 0;
         lastSuccess = Date.now();
         try { localStorage.setItem(LAST_SUCCESS_KEY, String(lastSuccess)); } catch {}
@@ -62,4 +67,3 @@ export default function VisitorTracker() {
   }, []);
   return null;
 }
-

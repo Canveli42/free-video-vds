@@ -22,12 +22,50 @@ export function classifySource(input={}) {
   for(const [key,domains] of Object.entries({facebook:['facebook.com','fb.com'],instagram:['instagram.com'],tiktok:['tiktok.com'],youtube:['youtube.com','youtu.be'],bing:['bing.com'],yandex:['yandex.com','yandex.ru','yandex.com.tr'],whatsapp:['whatsapp.com','wa.me'],telegram:['telegram.org','t.me']}))if(domains.some(domain))return key==='facebook'&&paidSocialMedium(medium)?'facebook_ads':key;
   return 'referral';
 }
-export function setupTraffic(db){db.exec(`CREATE TABLE IF NOT EXISTS traffic_sources(id TEXT NOT NULL,day TEXT NOT NULL,source TEXT NOT NULL,first_seen INTEGER NOT NULL,PRIMARY KEY(id,day)); CREATE INDEX IF NOT EXISTS traffic_sources_day ON traffic_sources(day); CREATE TABLE IF NOT EXISTS source_daily_archive(day TEXT NOT NULL,source TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,source)); CREATE TABLE IF NOT EXISTS traffic_meta(key TEXT PRIMARY KEY,value INTEGER NOT NULL);`);db.prepare("INSERT OR IGNORE INTO traffic_meta VALUES('started',?)").run(Date.now())}
-export function recordSource(db,id,day,input,now=Date.now()){db.prepare('INSERT OR IGNORE INTO traffic_sources(id,day,source,first_seen) VALUES(?,?,?,?)').run(id,day,classifySource(input),now)}
+export function setupTraffic(db){db.exec(`CREATE TABLE IF NOT EXISTS traffic_sources(id TEXT NOT NULL,day TEXT NOT NULL,source TEXT NOT NULL,first_seen INTEGER NOT NULL,PRIMARY KEY(id,day)); CREATE INDEX IF NOT EXISTS traffic_sources_day ON traffic_sources(day); CREATE TABLE IF NOT EXISTS source_daily_archive(day TEXT NOT NULL,source TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,source)); CREATE TABLE IF NOT EXISTS traffic_meta(key TEXT PRIMARY KEY,value INTEGER NOT NULL);`);db.prepare("INSERT OR IGNORE INTO traffic_meta VALUES('started',?)").run(Date.now());
+ db.exec(`CREATE TABLE IF NOT EXISTS traffic_entries(
+   day TEXT NOT NULL,id TEXT NOT NULL,entry_id TEXT NOT NULL,PRIMARY KEY(day,id,entry_id)
+ );`);
+ const archiveColumns=new Set(db.prepare('PRAGMA table_info(source_daily_archive)').all().map(column=>column.name));
+ for(const column of ['entries','returning_days','repeat_entries']){
+  if(!archiveColumns.has(column))db.exec('ALTER TABLE source_daily_archive ADD COLUMN '+column+' INTEGER NOT NULL DEFAULT 0');
+ }
+ db.prepare("INSERT OR IGNORE INTO traffic_meta VALUES('entries_started',?)").run(Date.now());
+}
+export function recordSource(db,id,day,input,now=Date.now(),entryId){
+ const insertSource=()=>db.prepare('INSERT OR IGNORE INTO traffic_sources(id,day,source,first_seen) VALUES(?,?,?,?)').run(id,day,classifySource(input),now);
+ if(!entryId){insertSource();return}
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  insertSource();
+  db.prepare('INSERT OR IGNORE INTO traffic_entries(day,id,entry_id) VALUES(?,?,?)').run(day,id,entryId);
+  db.exec('COMMIT');
+ }catch(error){db.exec('ROLLBACK');throw error}
+}
 export function sourceReport(db,range,today){
  const offset=range==='yesterday'?1:range==='7d'?6:0;
  const shift=n=>new Date(Date.parse(today+'T12:00:00Z')-n*86400000).toISOString().slice(0,10);
  const start=shift(offset),end=range==='yesterday'?start:today;
- const rows=db.prepare(`SELECT source,SUM(count) count FROM (SELECT source,COUNT(*) count FROM traffic_sources WHERE day>=? AND day<=? GROUP BY source UNION ALL SELECT source,SUM(total) count FROM source_daily_archive WHERE day>=? AND day<=? GROUP BY source) GROUP BY source ORDER BY count DESC,source`).all(start,end,start,end).map(r=>({...r,label:sourceLabels[r.source]||'Diğer'}));
- return {rows,total:rows.reduce((s,r)=>s+r.count,0),start,end,startedAt:new Date(db.prepare("SELECT value FROM traffic_meta WHERE key='started'").get().value).toISOString()};
+ const rows=db.prepare(`
+ WITH entry_counts AS (
+   SELECT day,id,COUNT(*) AS entries FROM traffic_entries WHERE day BETWEEN ? AND ? GROUP BY day,id
+ ), live AS (
+   SELECT s.source,COUNT(*) AS count,SUM(COALESCE(e.entries,0)) AS entries,
+     SUM(COALESCE(e.entries,0)>1) AS returning_days,SUM(MAX(COALESCE(e.entries,0)-1,0)) AS repeat_entries
+   FROM traffic_sources s LEFT JOIN entry_counts e ON s.day=e.day AND s.id=e.id
+   WHERE s.day BETWEEN ? AND ? GROUP BY s.source
+ ), combined AS (
+   SELECT source,count,entries,returning_days,repeat_entries FROM live
+   UNION ALL
+   SELECT source,total,entries,returning_days,repeat_entries FROM source_daily_archive WHERE day BETWEEN ? AND ?
+ )
+ SELECT source,SUM(count) AS count,SUM(entries) AS entries,SUM(returning_days) AS "returning",
+   SUM(repeat_entries) AS repeatEntries FROM combined GROUP BY source ORDER BY count DESC,source
+ `).all(start,end,start,end,start,end).map(row=>({...row,label:sourceLabels[row.source]||'Diğer'}));
+ const totals=rows.reduce((sum,row)=>({
+   total:sum.total+row.count,entries:sum.entries+row.entries,
+   returning:sum.returning+row.returning,repeatEntries:sum.repeatEntries+row.repeatEntries
+ }),{total:0,entries:0,returning:0,repeatEntries:0});
+ const timestamp=key=>new Date(db.prepare('SELECT value FROM traffic_meta WHERE key=?').get(key).value).toISOString();
+ return {rows,...totals,start,end,startedAt:timestamp('started'),entriesStartedAt:timestamp('entries_started')};
 }
