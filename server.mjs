@@ -39,7 +39,7 @@ app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-P
 app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+new URL(publicOrigin).hostname.toLowerCase())return res.redirect(301,publicOrigin+req.originalUrl);next()});
 app.use(express.json({limit:'32kb'}));
 app.use('/legal',express.static(resolve('public/legal'),{index:false,maxAge:'1h'}));
-setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'}]});
+setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'},{path:'/mira/',safe:'mira.html',money:'/en/'}]});
 const operations=createOperations({dataDir,db});
 const support=createSupportStore(db);
 function detectLang(req){return detectPublicLanguage(req.headers['accept-language']||'',req.headers.cookie||'');}
