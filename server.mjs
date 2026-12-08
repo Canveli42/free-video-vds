@@ -221,7 +221,7 @@ app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/b
   const t=homeCopy[language],base=publicOrigin||'http://'+req.headers.host;
   const canonicalPath=page==='home'?homeCanonical(language):page==='blog'?blogPagePath(language,blogPage):'/blog/'+post.slug+'/';
   const canonical=base+canonicalPath;
-  const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):t.seoTitle))+' | Free Video Chat Live';
+  const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):supportCopy[language].headline))+' | Free Video Chat Live';
   const description=post?.excerpt||(page==='blog'?t.blogDesc:supportCopy[language].intro);
   const image=post?.image?new URL(post.image,base).href:undefined;
   const alternates=page==='home'?[...LANGS.map(lang=>({lang,path:homeCanonical(lang)})),{lang:'x-default',path:'/en/'}]:page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
