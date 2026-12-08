@@ -1,22 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { imgAttrs } from '../wix/media';
-import { shuffledForSlot, SHUFFLE_INTERVAL } from '../lib/shuffle';
+import { profileForSlot, shuffledForSlot, SHUFFLE_INTERVAL } from '../lib/shuffle';
 import { languages, languageCopy, siteUi } from '../lib/translations';
 import LanguageMenu from './LanguageMenu';
 import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
 import BlogSection from './BlogSection';
 import { findBlogPost, findBlogPostForLanguage } from '../lib/blog';
 import { supportCopy } from '../lib/support-copy.mjs';
-import PublicProfiles, { destination, type PublicLanguage } from './PublicProfiles';
+import PublicProfiles, { destination, whatsappDestination, type PublicLanguage } from './PublicProfiles';
 import { SupportLinks } from './SiteSupport';
 export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
 export type GalleryData = { settings: { title: string; subtitle: string; pageTitle: string; backgroundColor: string; textColor: string; frameColor: string; useClick: boolean; adImage: string; adImageRatio: number; adLink: string }; profiles: Profile[] };
-export default function Gallery({ initial, initialError, blogMode = 'hidden', blogSlug, blogLanguage = 'ur', blogPage = 1 }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogSlug?: string; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn'; blogPage?: number }) {
+export default function Gallery({ initial, initialError, blogMode = 'hidden', blogSlug, blogLanguage = 'ur', blogPage = 1, renderedAt }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogSlug?: string; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn'; blogPage?: number; renderedAt?: number }) {
   const [data, setData] = useState(initial);
-  const [cards, setCards] = useState(initial?.profiles.filter(p => p.visible) ?? []);
+  const [slot, setSlot] = useState<number | null>(renderedAt === undefined ? null : Math.floor(renderedAt / SHUFFLE_INTERVAL));
   const [error, setError] = useState(initialError);
   const language: PublicLanguage = blogLanguage === 'bn' ? 'ur' : blogLanguage;
-  const dataRef = useRef(initial);
   const copy = languageCopy[language];
   const ui = siteUi[language];
   const direction = languages.find(item => item.id === language)?.dir ?? 'ltr';
@@ -34,20 +33,21 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     const translated = currentBlogPost?.translationKey && findBlogPostForLanguage(currentBlogPost.translationKey,lang);
     return translated ? '/blog/'+translated.slug+'/' : blogPath(lang);
   };
+  const visibleProfiles = data?.profiles.filter(profile => profile.visible) ?? [];
+  const orderedProfiles = [...visibleProfiles].sort((a, b) => a.order - b.order || a._id.localeCompare(b._id));
+  const withPhotos = orderedProfiles.filter(profile => !!profile.photo);
+  const withoutPhotos = orderedProfiles.filter(profile => !profile.photo);
+  const featured = isHome ? profileForSlot(
+    withPhotos.filter(profile => whatsappDestination(profile.link)), slot ?? 0,
+  ) : undefined;
+  const cards = isHome || slot === null ? visibleProfiles : [
+    ...shuffledForSlot(withPhotos, slot, profile => profile._id),
+    ...shuffledForSlot(withoutPhotos, slot, profile => profile._id),
+  ];
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = direction; }, [language, direction]);
   useEffect(() => {
-    let active = true, loading = false, lastSlot = Math.floor(Date.now() / SHUFFLE_INTERVAL), boundaryTimer = 0;
-    const slotNow = () => Math.floor(Date.now() / SHUFFLE_INTERVAL);
-    const syncOrder = (profiles: Profile[], slot = slotNow()) => {
-      const base = profiles.filter(p => p.visible).sort((a, b) => a.order - b.order || a._id.localeCompare(b._id));
-      const withPhotos = base.filter(p => !!p.photo);
-      const withoutPhotos = base.filter(p => !p.photo);
-      setCards([
-        ...shuffledForSlot(withPhotos, slot, p => p._id),
-        ...shuffledForSlot(withoutPhotos, slot, p => p._id),
-      ]);
-      lastSlot = slot;
-    };
+    let active = true, loading = false, boundaryTimer = 0;
+    const syncSlot = () => setSlot(Math.floor(Date.now() / SHUFFLE_INTERVAL));
     const refresh = async () => {
       if (loading || document.visibilityState !== 'visible') return; loading = true;
       try {
@@ -55,22 +55,31 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         if (!r.ok) throw new Error();
         const next: GalleryData = await r.json();
         if (!active) return;
-        dataRef.current = next;
         setData(next); setError(false);
-        syncOrder(next.profiles);
+        syncSlot();
       } catch { if (active) setError(true); } finally { loading = false; }
     };
-    const onVisible = () => { if (document.visibilityState === 'visible') { const slot = slotNow(); if (slot !== lastSlot && dataRef.current) syncOrder(dataRef.current.profiles, slot); void refresh(); } };
-    const scheduleBoundary = () => { boundaryTimer = window.setTimeout(() => { const slot = slotNow(); if (slot !== lastSlot && dataRef.current) syncOrder(dataRef.current.profiles, slot); scheduleBoundary(); }, SHUFFLE_INTERVAL - (Date.now() % SHUFFLE_INTERVAL) + 50); };
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      syncSlot();
+      void refresh();
+    };
+    const scheduleBoundary = () => {
+      boundaryTimer = window.setTimeout(() => {
+        syncSlot();
+        scheduleBoundary();
+      }, SHUFFLE_INTERVAL - (Date.now() % SHUFFLE_INTERVAL));
+    };
     const poll = window.setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', onVisible);
-    if (initial) syncOrder(initial.profiles); else void refresh();
+    syncSlot();
+    if (!initial) void refresh();
     scheduleBoundary();
     return () => { active = false; clearInterval(poll); clearTimeout(boundaryTimer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
   // Page titles are rendered by the server, consistently with canonical and social metadata.
   return <>
-    <div className="site-page" lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
+    <div className={isHome ? 'site-page chat-landing' : 'site-page'} lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
     <header className={isHome ? "site-header chat-home-header" : "site-header"}>
       <div className="site-toolbar">
         <a className="site-brand" href={homePath(language)} aria-label="Free Video Chat Live — Home" dir="ltr">
@@ -87,20 +96,27 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     </header>
     {error && <p className="status error" role="status">{ui.error}</p>}
     {!data && !error && <p className="gallery-message">{ui.loading}</p>}
-    {data && <PublicProfiles cards={cards} language={language} eager={isHome} />}
-    <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
-    <section className="reader-note" aria-labelledby="reader-note-title">
-      <h2 id="reader-note-title">{copy.pleaseRead}</h2>
-      <p>{copy.note}</p>
-    </section>
-    {data?.settings.adImage && <div className="ad-slot" aria-label={ui.adSpace}>
-      <span className="ad-badge">{copy.ads}</span>
-      {data.settings.adImage && <a className="ad-image-link" href={destination(data.settings.adLink) || undefined} target={data.settings.adLink ? '_blank' : undefined} rel={data.settings.adLink ? 'sponsored nofollow noopener noreferrer' : undefined} referrerPolicy="no-referrer" aria-label={data.settings.adLink ? ui.openAd : ui.adSpace}>
-        <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio)} alt={ui.adSpace} loading="lazy" decoding="async"/>
-      </a>}
-    </div>}
-    <footer className="site-footer"><span>{titleText}</span><a className="site-footer-blog-link" href={blogPath(language)}>{publicCopy.blog}</a><SupportLinks language={language} /></footer>
-    <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>
+    {isHome ? <main>{data && <PublicProfiles cards={featured ? [featured] : []} language={language} eager featured />}</main> : <>
+      {data && <PublicProfiles cards={cards} language={language} />}
+      <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
+      <section className="reader-note" aria-labelledby="reader-note-title">
+        <h2 id="reader-note-title">{copy.pleaseRead}</h2>
+        <p>{copy.note}</p>
+      </section>
+      {data?.settings.adImage && <div className="ad-slot" aria-label={ui.adSpace}>
+        <span className="ad-badge">{copy.ads}</span>
+        {data.settings.adImage && <a className="ad-image-link" href={destination(data.settings.adLink) || undefined} target={data.settings.adLink ? '_blank' : undefined} rel={data.settings.adLink ? 'sponsored nofollow noopener noreferrer' : undefined} referrerPolicy="no-referrer" aria-label={data.settings.adLink ? ui.openAd : ui.adSpace}>
+          <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio)} alt={ui.adSpace} loading="lazy" decoding="async"/>
+        </a>}
+      </div>}
+    </>}
+    <footer className="site-footer">
+      {!isHome && <><span>{titleText}</span><a className="site-footer-blog-link" href={blogPath(language)}>{publicCopy.blog}</a></>}
+      <SupportLinks language={language} />
+      {isHome && <a href="/legal/terms.html">{homepage.terms}</a>}
+    </footer>
+    {isHome && <p className="chat-landing-age">{homepage.homeAgeNote}</p>}
+    {!isHome && <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>}
     </div>
   </>;
 }

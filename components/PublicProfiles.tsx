@@ -30,12 +30,17 @@ export function trackProfileClick(profileId: string) {
 
 const whatsappHosts = new Set(['wa.me', 'www.wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com', 'web.whatsapp.com']);
 
-export default function PublicProfiles({ cards, language, eager = false }: {
-  cards: PublicCard[]; language: PublicLanguage; eager?: boolean;
+export function whatsappDestination(value: string) {
+  const href = destination(value);
+  return href && whatsappHosts.has(new URL(href).hostname) ? href : null;
+}
+
+export default function PublicProfiles({ cards, language, eager = false, featured = false }: {
+  cards: PublicCard[]; language: PublicLanguage; eager?: boolean; featured?: boolean;
 }) {
   const copy = supportCopy[language];
   return <section className="chat-profiles" aria-labelledby="chat-profiles-title">
-    <h2 id="chat-profiles-title">{copy.profiles}</h2>
+    <h2 id="chat-profiles-title" className={featured ? 'chat-landing-label' : undefined}>{copy.profiles}</h2>
     {cards.length === 0 && <p className="chat-profile-empty">{siteUi[language].empty}</p>}
     <div className="chat-profile-grid">
       {cards.map((profile, index) => {
@@ -45,7 +50,7 @@ export default function PublicProfiles({ cards, language, eager = false }: {
         const report = `${supportPath(language)}?profile=${encodeURIComponent(profile._id)}#contact`;
         return <article className="chat-profile-card" key={profile._id}>
           {profile.photo ? <img className="chat-profile-photo"
-            {...imgAttrs(profile.photo, '(max-width: 520px) 33vw, 320px', 3 / 4)}
+            {...imgAttrs(profile.photo, featured ? '(max-width: 480px) 90vw, 400px' : '(max-width: 520px) 33vw, 320px', 3 / 4)}
             loading={eager && index < 3 ? 'eager' : 'lazy'}
             fetchPriority={eager && index === 0 ? 'high' : undefined}
             alt="" /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}

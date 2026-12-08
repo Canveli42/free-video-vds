@@ -205,6 +205,7 @@ app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/b
   if(isHome){
     language=path==='/'?negotiated(req,res):path.slice(1);
     if(path==='/'&&language!=='ur')return res.redirect(302,homePath(language)+querySuffix(req));
+    res.set('Cache-Control','private, no-store');
   }else{
     const listing=/^\/blog(?:\/(en|tr))?(?:\/page\/(\d+))?$/.exec(path);
     if(listing){
@@ -220,13 +221,13 @@ app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/b
   const t=homeCopy[language],base=publicOrigin||'http://'+req.headers.host;
   const canonicalPath=page==='home'?homeCanonical(language):page==='blog'?blogPagePath(language,blogPage):'/blog/'+post.slug+'/';
   const canonical=base+canonicalPath;
-  const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):t.seoTitle))+' | Free Video Chat Live';
+  const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):supportCopy[language].headline))+' | Free Video Chat Live';
   const description=post?.excerpt||(page==='blog'?t.blogDesc:supportCopy[language].intro);
   const image=post?.image?new URL(post.image,base).href:undefined;
   const alternates=page==='home'?[...LANGS.map(lang=>({lang,path:homeCanonical(lang)})),{lang:'x-default',path:'/en/'}]:page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
   const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:LANGS};
   const schemas=[schema];if(post)schemas.push({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:t.blog,item:base+blogPath(language)},{'@type':'ListItem',position:2,name:post.title,item:canonical}]});
-  shell(req,res,{page,initial:publicGallery(),language,slug,blogPage},{lang:language,title,description,canonicalPath,type:post?'article':'website',image,imageAlt:post?.imageAlt,alternates,schemas});
+  shell(req,res,{page,initial:publicGallery(),language,slug,blogPage,renderedAt:isHome?Date.now():undefined},{lang:language,title,description,canonicalPath,type:post?'article':'website',image,imageAlt:post?.imageAlt,alternates,schemas});
 });
 function notFound(req,res,forced){
   const prefix=/^\/(ur|en|tr)(?:\/|$)/.exec(req.path)?.[1];
