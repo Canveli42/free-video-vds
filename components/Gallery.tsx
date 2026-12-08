@@ -113,7 +113,9 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     <footer className="site-footer">
       {!isHome && <><span>{titleText}</span><a className="site-footer-blog-link" href={blogPath(language)}>{publicCopy.blog}</a></>}
       <SupportLinks language={language} />
+      {isHome && <a href="/legal/terms.html">{homepage.terms}</a>}
     </footer>
+    {isHome && <p className="chat-landing-age">{homepage.homeAgeNote}</p>}
     {!isHome && <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>}
     </div>
   </>;
