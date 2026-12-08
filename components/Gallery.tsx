@@ -34,7 +34,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     const translated = currentBlogPost?.translationKey && findBlogPostForLanguage(currentBlogPost.translationKey,lang);
     return translated ? '/blog/'+translated.slug+'/' : blogPath(lang);
   };
-  const visibleProfiles = data?.profiles.filter(profile => profile.visible) ?? [];
+  const visibleProfiles = data?.profiles.filter(profile => profile.visible !== false) ?? [];
   const miraProfile = isHome ? findMiraProfile(visibleProfiles) as Profile | undefined : undefined;
   const remaining = visibleProfiles.filter(profile => profile._id !== miraProfile?._id);
   const orderedProfiles = [...remaining].sort((a, b) => a.order - b.order || a._id.localeCompare(b._id));
