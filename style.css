@@ -267,7 +267,7 @@
   text-align: center;
 }
 .chat-landing .chat-home-intro .site-title { justify-content: center; }
-.chat-home-persona {
+.chat-landing .hero-intro .chat-home-persona {
   max-width: 580px;
   margin: 14px auto 0;
   padding: 10px 14px;
