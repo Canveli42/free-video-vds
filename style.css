@@ -273,9 +273,11 @@
   padding: 10px 14px;
   border-radius: 12px;
   background: #f1f5f9;
-  color: #18243b;
-  font-size: clamp(14px, 2vw, 16px);
+  color: #3e5068;
+  font-size: clamp(13px, 1.8vw, 15px);
   font-weight: 650;
+  letter-spacing: normal;
+  text-transform: none;
   line-height: 1.5;
 }
 .chat-landing .chat-profiles { padding: 0 12px; }
