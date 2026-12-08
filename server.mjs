@@ -115,12 +115,13 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 app.use((req,res,next)=>{
   if(req.method!=='GET'&&req.method!=='HEAD')return next();
   if(/^\/blog\/bn\/?$/.test(req.path))return res.redirect(301,'/blog/'+querySuffix(req));
-  if((/^\/(?:ur|en|tr)$/.test(req.path)||/^\/blog(?:\/[^/]+)*$/.test(req.path))&&!req.path.endsWith('/'))return res.redirect(301,req.path+'/'+querySuffix(req));
+  if(/^\/(?:ur|en|tr)\/?$/.test(req.path))return res.redirect(301,'/'+querySuffix(req));
+  if(/^\/blog(?:\/[^/]+)*$/.test(req.path)&&!req.path.endsWith('/'))return res.redirect(301,req.path+'/'+querySuffix(req));
   next();
 });
 app.get('/robots.txt',(req,res)=>res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /casper\nSitemap: ${publicOrigin||'http://'+req.headers.host}/sitemap.xml\n`));
 function pageUrls(){
-  const urls=['/','/en/','/tr/',...blogPosts.map(p=>'/blog/'+p.slug+'/')];
+  const urls=['/',...blogPosts.map(p=>'/blog/'+p.slug+'/')];
   for(const lang of LANGS) {
     const count=Math.max(1,Math.ceil(blogPosts.filter(p=>(p.language||'ur')===lang).length/20));
     for(let page=1;page<=count;page++) urls.push(blogPagePath(lang,page));
@@ -194,17 +195,16 @@ app.get(['/bolge/:slug','/bolge/:slug/'],(req,res)=>renderContent('bolge',req.pa
 app.get(['/:lang/bolge/:slug','/:lang/bolge/:slug/'],(req,res)=>renderContent('bolge',req.params.slug,req,res,req.params.lang));
 app.get(['/video-chat/:slug','/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res));
 app.get(['/:lang/video-chat/:slug','/:lang/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res,req.params.lang));
-app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
+app.get(['/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
   const path=req.path.replace(/\/$/,'')||'/';
   if(path==='/casper'){
     const props=authorized(req)?{page:'admin',initial:gallery()}:{page:'login',challenge:challenge()};
     return shell(req,res,props,{lang:'tr',title:'CAS Ajansı · Yönetim',description:'Yönetim paneli',canonicalPath:'/casper',noindex:true});
   }
-  const isHome=path==='/'||/^\/(ur|en|tr)$/.test(path);
+  const isHome=path==='/';
   let language='ur',page='home',blogPage=1,post,slug;
   if(isHome){
-    language=path==='/'?negotiated(req,res):path.slice(1);
-    if(path==='/'&&language!=='ur')return res.redirect(302,homePath(language)+querySuffix(req));
+    language='en';
     res.set('Cache-Control','private, no-store');
   }else{
     const listing=/^\/blog(?:\/(en|tr))?(?:\/page\/(\d+))?$/.exec(path);
@@ -219,13 +219,13 @@ app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/b
     }
   }
   const t=homeCopy[language],base=publicOrigin||'http://'+req.headers.host;
-  const canonicalPath=page==='home'?homeCanonical(language):page==='blog'?blogPagePath(language,blogPage):'/blog/'+post.slug+'/';
+  const canonicalPath=page==='home'?'/':page==='blog'?blogPagePath(language,blogPage):'/blog/'+post.slug+'/';
   const canonical=base+canonicalPath;
   const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):supportCopy[language].headline))+' | Free Video Chat Live';
   const description=post?.excerpt||(page==='blog'?t.blogDesc:supportCopy[language].intro);
   const image=post?.image?new URL(post.image,base).href:undefined;
-  const alternates=page==='home'?[...LANGS.map(lang=>({lang,path:homeCanonical(lang)})),{lang:'x-default',path:'/en/'}]:page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
-  const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:LANGS};
+  const alternates=page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
+  const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:language};
   const schemas=[schema];if(post)schemas.push({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:t.blog,item:base+blogPath(language)},{'@type':'ListItem',position:2,name:post.title,item:canonical}]});
   shell(req,res,{page,initial:publicGallery(),language,slug,blogPage,renderedAt:isHome?Date.now():undefined},{lang:language,title,description,canonicalPath,type:post?'article':'website',image,imageAlt:post?.imageAlt,alternates,schemas});
 });

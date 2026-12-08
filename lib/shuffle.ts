@@ -26,6 +26,3 @@ export function shuffledForSlot<T>(source: readonly T[], slot: number, key: (ite
   if (result.length > 1 && result.every((item, index) => key(item) === key(previous[index]))) result.push(result.shift()!);
   return result;
 }
-export function profileForSlot<T>(profiles: readonly T[], slot: number): T | undefined {
-  return profiles.length ? profiles[slot % profiles.length] : undefined;
-}

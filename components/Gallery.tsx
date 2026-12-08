@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { imgAttrs } from '../wix/media';
-import { profileForSlot, shuffledForSlot, SHUFFLE_INTERVAL } from '../lib/shuffle';
+import { shuffledForSlot, SHUFFLE_INTERVAL } from '../lib/shuffle';
 import { languages, languageCopy, siteUi } from '../lib/translations';
 import LanguageMenu from './LanguageMenu';
 import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
 import BlogSection from './BlogSection';
 import { findBlogPost, findBlogPostForLanguage } from '../lib/blog';
 import { supportCopy } from '../lib/support-copy.mjs';
-import PublicProfiles, { destination, whatsappDestination, type PublicLanguage } from './PublicProfiles';
+import PublicProfiles, { destination, type PublicLanguage } from './PublicProfiles';
 import { SupportLinks } from './SiteSupport';
 export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
 export type GalleryData = { settings: { title: string; subtitle: string; pageTitle: string; backgroundColor: string; textColor: string; frameColor: string; useClick: boolean; adImage: string; adImageRatio: number; adLink: string }; profiles: Profile[] };
@@ -37,10 +37,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const orderedProfiles = [...visibleProfiles].sort((a, b) => a.order - b.order || a._id.localeCompare(b._id));
   const withPhotos = orderedProfiles.filter(profile => !!profile.photo);
   const withoutPhotos = orderedProfiles.filter(profile => !profile.photo);
-  const featured = isHome ? profileForSlot(
-    withPhotos.filter(profile => whatsappDestination(profile.link)), slot ?? 0,
-  ) : undefined;
-  const cards = isHome || slot === null ? visibleProfiles : [
+  const cards = slot === null ? visibleProfiles : [
     ...shuffledForSlot(withPhotos, slot, profile => profile._id),
     ...shuffledForSlot(withoutPhotos, slot, profile => profile._id),
   ];
@@ -82,11 +79,11 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     <div className={isHome ? 'site-page chat-landing' : 'site-page'} lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
     <header className={isHome ? "site-header chat-home-header" : "site-header"}>
       <div className="site-toolbar">
-        <a className="site-brand" href={homePath(language)} aria-label="Free Video Chat Live — Home" dir="ltr">
+        <a className="site-brand" href={isHome ? "/" : homePath(language)} aria-label="Free Video Chat Live — Home" dir="ltr">
           <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
           <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
         </a>
-        <LanguageMenu language={language} pathFor={languagePath}/>
+        {!isHome && <LanguageMenu language={language} pathFor={languagePath}/>}
       </div>
       <div className={isHome ? "hero-intro chat-home-intro" : "hero-intro"}>
         <div className="site-title">{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}</div>
@@ -96,7 +93,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     </header>
     {error && <p className="status error" role="status">{ui.error}</p>}
     {!data && !error && <p className="gallery-message">{ui.loading}</p>}
-    {isHome ? <main>{data && <PublicProfiles cards={featured ? [featured] : []} language={language} eager featured />}</main> : <>
+    {isHome ? <main>{data && <PublicProfiles cards={cards} language={language} eager showReport={false} />}</main> : <>
       {data && <PublicProfiles cards={cards} language={language} />}
       <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
       <section className="reader-note" aria-labelledby="reader-note-title">

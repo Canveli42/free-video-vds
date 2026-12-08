@@ -16,9 +16,23 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  for(const code of ['en','tr']){const localized=await fetch(base+'/blog/'+code+'/');assert.equal(localized.status,200);assert.match(await localized.text(),new RegExp('<html lang="'+code+'" dir="ltr"'))}const old=await fetch(base+'/blog/bn/',{redirect:'manual'});assert.equal(old.status,301);assert.equal(old.headers.get('location'),'/blog/');
  const sitemap=await(await fetch(base+'/sitemap.xml')).text();assert(sitemap.includes('/blog/en/'));assert(sitemap.includes('/blog/tr/'));assert(sitemap.includes('/en/bolge/karachi/'));assert(sitemap.includes('/tr/bolge/karachi/'));assert(!sitemap.includes('/blog/bn/'));
  assert.equal((await fetch(base+'/blog/profile-se-raabta-safety-guide/')).status,404);
- assert.equal((await fetch(base+'/bn/video-chat/bd/')).status,404);assert.equal((await fetch(base+'/ur/bolge/dhaka/')).status,404);for(const [lang,header] of [['en','en-US,en;q=0.9'],['tr','tr-TR,tr;q=0.9'],['en','de-DE']]){const root=await fetch(base+'/?utm_source=facebook',{headers:{'accept-language':header},redirect:'manual'});assert.equal(root.status,302);assert.equal(root.headers.get('location'),'/'+lang+'/?utm_source=facebook');assert.match(root.headers.get('vary'),/Accept-Language/i);const localized=await fetch(base+'/'+lang+'/');const html=await localized.text();assert.match(html,new RegExp('<html lang="'+lang+'" dir="ltr"'));assert.match(html,/hreflang="ur"/);assert.match(html,/hreflang="tr"/);assert.match(html,/hreflang="en"/);assert.match(html,lang==='tr'?/WhatsApp’ta sohbet et/:/Chat on WhatsApp/);assert.match(html,/chat-home-intro/);assert.match(html,/chat-profile-grid/);}
- const urdu=await fetch(base+'/',{headers:{'accept-language':'ur-PK'}});assert.match(await urdu.text(),/<html lang="ur" dir="rtl"/);
- const saved=await fetch(base+'/',{redirect:'manual',headers:{'accept-language':'en-US',cookie:'fv_language=tr'}});assert.equal(saved.headers.get('location'),'/tr/');
+ assert.equal((await fetch(base+'/bn/video-chat/bd/')).status,404);assert.equal((await fetch(base+'/ur/bolge/dhaka/')).status,404);
+ for(const path of ['/en','/en/','/tr','/tr/','/ur','/ur/']){
+   const redirect=await fetch(base+path+'?utm_source=facebook',{redirect:'manual'});
+   assert.equal(redirect.status,301,path);
+   assert.equal(redirect.headers.get('location'),'/?utm_source=facebook');
+ }
+ for(const headers of [{'accept-language':'tr-TR','cookie':'fv_language=tr'},{'accept-language':'ur-PK'},{'accept-language':'en-US'}]){
+   const homepage=await fetch(base+'/?utm_source=facebook',{headers,redirect:'manual'});
+   assert.equal(homepage.status,200);
+   const html=await homepage.text();
+   assert.match(html,/<html lang="en" dir="ltr"/);
+   assert.match(html,/Chat on WhatsApp/);
+   assert.match(html,/chat-profile-grid/);
+   assert.doesNotMatch(html,/hreflang=|public-language-menu/);
+ }
+ assert(!sitemap.includes(base+'/tr/</loc>'));
+ assert(!sitemap.includes(base+'/en/</loc>'));
  for(const lang of ['en','tr']){for(const path of ['/bolge/karachi/','/video-chat/pk/','/video-chat/free/']){const response=await fetch(base+'/'+lang+path,{redirect:'manual'});assert.equal(response.status,200);assert.match(await response.text(),new RegExp('<html lang="'+lang+'" dir="ltr"'));}}
  for(const [lang,path] of [['en','prepare-for-a-video-chat'],['tr','windows-11-ekran-kaydi']]){const restored=await fetch(base+'/blog/'+lang+'/'+path+'/');assert.equal(restored.status,200);assert.match(await restored.text(),new RegExp('<html lang="'+lang+'" dir="ltr"'));}
  const missing=await fetch(base+'/tr/missing-page/');assert.equal(missing.status,404);assert.match(await missing.text(),/Sayfa bulunamadı/);
@@ -29,15 +43,13 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.equal((await post('/api/casper/manage',{action:'health'})).status,401);
  const visit={visitorId:'11111111-1111-4111-8111-111111111111',acquisition:{source:'google'}};assert.equal((await post('/api/visitor',visit)).status,200);await post('/api/visitor',{...visit,acquisition:{source:'facebook'}});
  db=new DatabaseSync(dir+'/site.sqlite');const token='a'.repeat(64);db.prepare('INSERT INTO sessions VALUES(?,?)').run(createHash('sha256').update(token).digest('hex'),Date.now()+60000);const cookie='cas_admin='+token;
+ const homepage = await (await fetch(base+'/')).text();
+ assert.equal((homepage.match(/class="chat-profile-card"/g)||[]).length,3);
+ for(const phone of ['12025550101','12025550102'])assert(homepage.includes('href="https://wa.me/'+phone+'"'));
+ assert.doesNotMatch(homepage,/chat-profile-report|offline-label/);
+ assert.match(homepage,/href="\/legal\/terms\.html"/);
+ assert.doesNotMatch(homepage,/href="[^"]*\/(?:blog|bolge|video-chat)\//);
  for (const lang of ['ur','en','tr']) {
-   const homepage = await (await fetch(base+'/'+lang+'/')).text();
-   assert.equal((homepage.match(/class="chat-profile-card"/g)||[]).length,1);
-   assert.match(homepage,/href="https:\/\/wa\.me\/1202555010[12]"/);
-   assert.match(homepage,new RegExp('/'+lang+'/help/\\?profile=whatsapp-test-[01]#contact'));
-   assert.match(homepage,/href="\/legal\/terms\.html"/);
-   assert.doesNotMatch(homepage,/href="https:\/\/example\.com\//);
-   assert.doesNotMatch(homepage,/href="[^"]*\/(?:blog|bolge|video-chat)\//);
-   assert.doesNotMatch(homepage,/offline-label/);
    const help = await fetch(base+'/'+lang+'/help/?profile=private-test-profile');
    assert.equal(help.status,200);
    const helpHtml = await help.text();
