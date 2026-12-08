@@ -39,8 +39,16 @@ export function publicAlias(id){
 export function publicProfile(p){
  return {_id:p._id,title:publicAlias(p._id),slug:p.slug,photo:p.photo,link:p.link,order:p.order,visible:p.visible,actionType:p.actionType,bio:{ur:PUBLIC_BIO}};
 }
-export function publicGallery(){
- const g=gallery();return {settings:g.settings,profiles:g.profiles.filter(p=>p.visible!==false).map(publicProfile)};
+export function publicGallery({ usePanelTitles = false } = {}) {
+ const {settings,profiles}=gallery();
+ return {
+  settings,
+  profiles:profiles.filter(p=>p.visible!==false).map(p=>{
+   const profile=publicProfile(p);
+   if(usePanelTitles)profile.title=typeof p.title==='string'&&p.title.trim()?p.title:'Profile';
+   return profile;
+  })
+ };
 }
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 export const put=(id,kind,value)=>{const result=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));if(kind==='profile')publicAlias(id);return result};

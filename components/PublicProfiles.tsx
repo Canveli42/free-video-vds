@@ -30,8 +30,8 @@ export function trackProfileClick(profileId: string) {
 
 const whatsappHosts = new Set(['wa.me', 'www.wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com', 'web.whatsapp.com']);
 
-export default function PublicProfiles({ cards, language, eager = false, showReport = true }: {
-  cards: PublicCard[]; language: PublicLanguage; eager?: boolean; showReport?: boolean;
+export default function PublicProfiles({ cards, language, eager = false, showReport = true, whatsappOnly = false }: {
+  cards: PublicCard[]; language: PublicLanguage; eager?: boolean; showReport?: boolean; whatsappOnly?: boolean;
 }) {
   const copy = supportCopy[language];
   return <section className="chat-profiles" aria-labelledby="chat-profiles-title">
@@ -39,16 +39,17 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
     {cards.length === 0 && <p className="chat-profile-empty">{siteUi[language].empty}</p>}
     <div className="chat-profile-grid">
       {cards.map((profile, index) => {
-        const href = profile.photo ? destination(profile.link) : null;
-        const whatsapp = href && whatsappHosts.has(new URL(href).hostname);
-        const action = whatsapp ? copy.whatsapp : copy.open;
+        const link = profile.photo || whatsappOnly ? destination(profile.link) : null;
+        const whatsapp = link && whatsappHosts.has(new URL(link).hostname);
+        const href = whatsappOnly && !whatsapp ? null : link;
+        const action = whatsappOnly ? 'Message on WhatsApp' : whatsapp ? copy.whatsapp : copy.open;
         const report = `${supportPath(language)}?profile=${encodeURIComponent(profile._id)}#contact`;
         return <article className="chat-profile-card" key={profile._id}>
           {profile.photo ? <img className="chat-profile-photo"
             {...imgAttrs(profile.photo, '(max-width: 520px) 46vw, 320px', 3 / 4)}
             loading={eager && index < 3 ? 'eager' : 'lazy'}
             fetchPriority={eager && index === 0 ? 'high' : undefined}
-            alt="" /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
+            alt={profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
           <div className="chat-profile-details">
             <h3 dir="auto">{profile.title}</h3>
             {href ? <a className={`chat-profile-action${whatsapp ? ' is-whatsapp' : ''}`}

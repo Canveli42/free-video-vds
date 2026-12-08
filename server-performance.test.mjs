@@ -17,11 +17,21 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const sitemap=await(await fetch(base+'/sitemap.xml')).text();assert(sitemap.includes('/blog/en/'));assert(sitemap.includes('/blog/tr/'));assert(sitemap.includes('/en/bolge/karachi/'));assert(sitemap.includes('/tr/bolge/karachi/'));assert(!sitemap.includes('/blog/bn/'));
  assert.equal((await fetch(base+'/blog/profile-se-raabta-safety-guide/')).status,404);
  assert.equal((await fetch(base+'/bn/video-chat/bd/')).status,404);assert.equal((await fetch(base+'/ur/bolge/dhaka/')).status,404);
- for(const path of ['/en','/en/','/tr','/tr/','/ur','/ur/']){
+ for(const path of ['/tr','/tr/','/ur','/ur/']){
    const redirect=await fetch(base+path+'?utm_source=facebook',{redirect:'manual'});
    assert.equal(redirect.status,301,path);
    assert.equal(redirect.headers.get('location'),'/?utm_source=facebook');
  }
+ for(const path of ['/mira','/mira/','/en']){
+   const query='?utm_source=facebook&safe=1&fbclid=test_123&note=a%20b';
+   const redirect=await fetch(base+path+query,{redirect:'manual',headers:{'user-agent':'facebookexternalhit/1.1'}});
+   assert.equal(redirect.status,301,path);
+   assert.equal(redirect.headers.get('location'),'/en/'+query);
+   assert.equal(redirect.headers.get('x-cloak'),null);
+ }
+ const englishHome=await fetch(base+'/en/?utm_source=facebook',{redirect:'manual'});
+ assert.equal(englishHome.status,200);
+ assert.match(await englishHome.text(),/<html lang="en" dir="ltr"/);
  for(const headers of [{'accept-language':'tr-TR','cookie':'fv_language=tr'},{'accept-language':'ur-PK'},{'accept-language':'en-US'}]){
    const homepage=await fetch(base+'/?utm_source=facebook',{headers,redirect:'manual'});
    assert.equal(homepage.status,200);
@@ -43,7 +53,18 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.equal((await post('/api/casper/manage',{action:'health'})).status,401);
  const visit={visitorId:'11111111-1111-4111-8111-111111111111',acquisition:{source:'google'}};assert.equal((await post('/api/visitor',visit)).status,200);await post('/api/visitor',{...visit,acquisition:{source:'facebook'}});
  db=new DatabaseSync(dir+'/site.sqlite');const token='a'.repeat(64);db.prepare('INSERT INTO sessions VALUES(?,?)').run(createHash('sha256').update(token).digest('hex'),Date.now()+60000);const cookie='cas_admin='+token;
+ const homeData=await(await fetch(base+'/api/gallery?view=home')).json();
+ const publicHomeProfile=homeData.profiles.find(p=>p._id==='private-test-profile');
+ assert.equal(publicHomeProfile.title,'PRIVATE_PANEL_NAME_TEST');
+ assert(!('name' in publicHomeProfile));
+ assert(!('label' in publicHomeProfile));
+ assert(!('age' in publicHomeProfile));
  const homepage = await (await fetch(base+'/')).text();
+ assert.match(homepage,/<h3 dir="auto">PRIVATE_PANEL_NAME_TEST<\/h3>/);
+ assert.match(homepage,/alt="whatsapp-test-0"/);
+ assert.match(homepage,/alt="whatsapp-test-1"/);
+ assert.match(homepage,/Message on WhatsApp/);
+ assert.doesNotMatch(homepage,/class="chat-profile-action[^"]*"[^>]*href="https:\/\/example\.com\//);
  assert.equal((homepage.match(/class="chat-profile-card"/g)||[]).length,3);
  for(const phone of ['12025550101','12025550102'])assert(homepage.includes('href="https://wa.me/'+phone+'"'));
  assert.doesNotMatch(homepage,/chat-profile-report|offline-label/);

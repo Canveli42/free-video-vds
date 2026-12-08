@@ -48,7 +48,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     const refresh = async () => {
       if (loading || document.visibilityState !== 'visible') return; loading = true;
       try {
-        const r = await fetch('/api/gallery');
+        const r = await fetch(isHome ? '/api/gallery?view=home' : '/api/gallery');
         if (!r.ok) throw new Error();
         const next: GalleryData = await r.json();
         if (!active) return;
@@ -73,7 +73,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     if (!initial) void refresh();
     scheduleBoundary();
     return () => { active = false; clearInterval(poll); clearTimeout(boundaryTimer); document.removeEventListener('visibilitychange', onVisible); };
-  }, []);
+  }, [isHome]);
   // Page titles are rendered by the server, consistently with canonical and social metadata.
   return <>
     <div className={isHome ? 'site-page chat-landing' : 'site-page'} lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
@@ -93,7 +93,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     </header>
     {error && <p className="status error" role="status">{ui.error}</p>}
     {!data && !error && <p className="gallery-message">{ui.loading}</p>}
-    {isHome ? <main>{data && <PublicProfiles cards={cards} language={language} eager showReport={false} />}</main> : <>
+    {isHome ? <main>{data && <PublicProfiles cards={cards} language={language} eager whatsappOnly showReport={false} />}</main> : <>
       {data && <PublicProfiles cards={cards} language={language} />}
       <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
       <section className="reader-note" aria-labelledby="reader-note-title">

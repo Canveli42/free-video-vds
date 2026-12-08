@@ -39,11 +39,12 @@ app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-P
 app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+new URL(publicOrigin).hostname.toLowerCase())return res.redirect(301,publicOrigin+req.originalUrl);next()});
 app.use(express.json({limit:'32kb'}));
 app.use('/legal',express.static(resolve('public/legal'),{index:false,maxAge:'1h'}));
-setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'},{path:'/mira/',safe:'mira.html',money:'/en/'}]});
+setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'}]});
 const operations=createOperations({dataDir,db});
 const support=createSupportStore(db);
 function detectLang(req){return detectPublicLanguage(req.headers['accept-language']||'',req.headers.cookie||'');}
 const querySuffix=req=>req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'';
+app.get(['/mira','/mira/'],(req,res)=>res.redirect(301,'/en/'+querySuffix(req)));
 function negotiated(req,res){res.vary('Accept-Language');res.vary('Cookie');res.set('Cache-Control','private, no-store');return detectLang(req);}
 // IndexNow anahtar dosyası
 app.get('/f7c1a9e4b2d6538a0c5f4e7b9d1a3c60.txt', (req, res) => res.type('text/plain').send('f7c1a9e4b2d6538a0c5f4e7b9d1a3c60'));
@@ -75,7 +76,7 @@ function authorized(req){const token=cookie(req);if(!/^[a-f0-9]{64}$/.test(token
 function auth(req,res,next){if(!authorized(req))return res.status(401).json({error:'Tekrar giriş yapın.'});next()}
 function origin(req,res,next){const expected=publicOrigin||`http://${req.headers.host}`;if(req.get('origin')!==expected)return res.status(403).json({error:'İstek doğrulanamadı.'});next()}
 function challenge(){const a=1+Math.floor(Math.random()*9),b=1+Math.floor(Math.random()*9);const payload=Buffer.from(JSON.stringify({a,b,expires:Date.now()+300000,nonce:randomBytes(12).toString('hex')})).toString('base64url');return {question:`${a} + ${b} = ?`,token:payload+'.'+sign(payload)}}
-app.get('/api/gallery',(_req,res)=>res.json(publicGallery()));
+app.get('/api/gallery',(req,res)=>res.json(publicGallery({ usePanelTitles:req.query.view==='home' })));
 function reportProfile(id) {
   if (typeof id !== 'string' || !id || id.length > 160) return null;
   const profile = get(id);
@@ -115,7 +116,8 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 app.use((req,res,next)=>{
   if(req.method!=='GET'&&req.method!=='HEAD')return next();
   if(/^\/blog\/bn\/?$/.test(req.path))return res.redirect(301,'/blog/'+querySuffix(req));
-  if(/^\/(?:ur|en|tr)\/?$/.test(req.path))return res.redirect(301,'/'+querySuffix(req));
+  if(req.path==='/en')return res.redirect(301,'/en/'+querySuffix(req));
+  if(/^\/(?:ur|tr)\/?$/.test(req.path))return res.redirect(301,'/'+querySuffix(req));
   if(/^\/blog(?:\/[^/]+)*$/.test(req.path)&&!req.path.endsWith('/'))return res.redirect(301,req.path+'/'+querySuffix(req));
   next();
 });
@@ -195,13 +197,13 @@ app.get(['/bolge/:slug','/bolge/:slug/'],(req,res)=>renderContent('bolge',req.pa
 app.get(['/:lang/bolge/:slug','/:lang/bolge/:slug/'],(req,res)=>renderContent('bolge',req.params.slug,req,res,req.params.lang));
 app.get(['/video-chat/:slug','/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res));
 app.get(['/:lang/video-chat/:slug','/:lang/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res,req.params.lang));
-app.get(['/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
+app.get(['/','/en/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
   const path=req.path.replace(/\/$/,'')||'/';
   if(path==='/casper'){
     const props=authorized(req)?{page:'admin',initial:gallery()}:{page:'login',challenge:challenge()};
     return shell(req,res,props,{lang:'tr',title:'CAS Ajansı · Yönetim',description:'Yönetim paneli',canonicalPath:'/casper',noindex:true});
   }
-  const isHome=path==='/';
+  const isHome=path==='/'||path==='/en';
   let language='ur',page='home',blogPage=1,post,slug;
   if(isHome){
     language='en';
@@ -227,7 +229,7 @@ app.get(['/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/bl
   const alternates=page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
   const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:language};
   const schemas=[schema];if(post)schemas.push({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:t.blog,item:base+blogPath(language)},{'@type':'ListItem',position:2,name:post.title,item:canonical}]});
-  shell(req,res,{page,initial:publicGallery(),language,slug,blogPage,renderedAt:isHome?Date.now():undefined},{lang:language,title,description,canonicalPath,type:post?'article':'website',image,imageAlt:post?.imageAlt,alternates,schemas});
+  shell(req,res,{page,initial:publicGallery({ usePanelTitles:isHome }),language,slug,blogPage,renderedAt:isHome?Date.now():undefined},{lang:language,title,description,canonicalPath,type:post?'article':'website',image,imageAlt:post?.imageAlt,alternates,schemas});
 });
 function notFound(req,res,forced){
   const prefix=/^\/(ur|en|tr)(?:\/|$)/.exec(req.path)?.[1];
