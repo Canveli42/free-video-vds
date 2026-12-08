@@ -4,7 +4,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const insertProfile=seedDb.prepare('INSERT INTO records VALUES(?,?,?)');
  for(const [i,phone] of ['12025550101','12025550102'].entries()){
    const id='whatsapp-test-'+i;
-   insertProfile.run(id,'profile',JSON.stringify({_id:id,title:id,slug:id,anon:true,region:'karachi',photo:'/images/test-profile.webp',link:'https://wa.me/'+phone,order:i+1,visible:true,actionType:'whatsapp'}));
+   insertProfile.run(id,'profile',JSON.stringify({_id:id,title:i===0?'NARİN':'mira',slug:id,anon:true,region:'karachi',photo:i===0?'/images/test-profile.webp':'/images/test-mira.webp',link:'https://wa.me/'+phone,order:i+1,visible:true,actionType:'whatsapp'}));
  }
  seedDb.close();
  const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,DATA_DIR:dir,HOST:'127.0.0.1',PORT:'3198',PUBLIC_ORIGIN:base},stdio:['ignore','pipe','pipe']});let errors='';child.stderr.on('data',b=>errors+=b);let db;
@@ -38,6 +38,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
    const html=await homepage.text();
    assert.match(html,/<html lang="en" dir="ltr"/);
    assert.match(html,/Chat on WhatsApp/);
+   assert.match(html,/<script id="meta-pixel-head">[\s\S]*?<\/script><\/head>/);
    assert.match(html,/chat-profile-grid/);
    assert.doesNotMatch(html,/hreflang=|public-language-menu/);
  }
@@ -61,8 +62,13 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert(!('age' in publicHomeProfile));
  const homepage = await (await fetch(base+'/')).text();
  assert.match(homepage,/<h3 dir="auto">PRIVATE_PANEL_NAME_TEST<\/h3>/);
- assert.match(homepage,/alt="whatsapp-test-0"/);
- assert.match(homepage,/alt="whatsapp-test-1"/);
+ assert.match(homepage,/alt="Narin"/);
+ assert.match(homepage,/alt="Mira"/);
+ assert.equal(homepage.match(/<h3 dir="auto">([^<]+)<\/h3>/)?.[1],'Mira');
+ assert.match(homepage,/Hi, I(?:&#x27;|')m Mira\. WhatsApp is easier for me — no sign-up, no app, no fee\./);
+ assert.match(homepage,/<meta property="og:image" content="[^"]*\/images\/test-mira\.webp">/);
+ assert.match(homepage,/<meta property="og:image:alt" content="Mira">/);
+ assert.doesNotMatch(homepage,/id="meta-pixel-head"/);
  assert.match(homepage,/Message on WhatsApp/);
  assert.doesNotMatch(homepage,/class="chat-profile-action[^"]*"[^>]*href="https:\/\/example\.com\//);
  assert.equal((homepage.match(/class="chat-profile-card"/g)||[]).length,3);

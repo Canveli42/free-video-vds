@@ -70,11 +70,15 @@ export const regionCounts = () => {
 };
 
 export function backfillProfiles() {
+  const titleMigration = 'homepage-profile-title-casing-v1';
+  const titles = get(titleMigration) ? null : new Map([['mira','Mira'],['NARİN','Narin']]);
   const rows = db.prepare("SELECT id,data FROM records WHERE kind='profile'").all();
   const current = rows.map(r => JSON.parse(r.data));
   for (const r of rows) {
     const p = JSON.parse(r.data);
     let dirty = false;
+    const title = titles?.get(p.title);
+    if (title) { p.title = title; dirty = true; }
     if (!p.anon || !p.slug) { p.slug = anonSlug(r.id); p.anon = true; dirty = true; }
     if (!p.label) { p.label = labelFor(r.id); dirty = true; }
     if (!p.name) { p.name = nameFor(r.id); dirty = true; }
@@ -83,4 +87,5 @@ export function backfillProfiles() {
     if (dirty) put(r.id, 'profile', p);
     publicAlias(r.id);
   }
+  if(titles)put(titleMigration,'config',true);
 }

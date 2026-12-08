@@ -97,3 +97,15 @@ test('withdrawal while script is loading cancels initialization', () => {
   assert.equal(win.fbq,undefined);
   assert.deepEqual(stub.queue,[]);
 });
+
+test('the inline and hydrated bundles share one installation and can revoke it', async () => {
+  const { syncMetaPixel: syncHead } = await import('./lib/meta-pixel.mjs?head');
+  const { win, scripts } = fakeWindow();
+  syncHead(win, true);
+  scripts[0].onload();
+  syncMetaPixel(win, true);
+  assert.equal(scripts.length, 1);
+  assert.equal(win.fbq.queue.filter(args => args[0] === 'trackSingle').length, 1);
+  syncMetaPixel(win, false);
+  assert.deepEqual(win.fbq.queue.at(-1), ['consent', 'revoke']);
+});

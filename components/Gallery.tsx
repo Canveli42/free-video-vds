@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { imgAttrs } from '../wix/media';
 import { shuffledForSlot, SHUFFLE_INTERVAL } from '../lib/shuffle';
+import { findMiraProfile, MIRA_INTRO } from '../lib/home-profile.mjs';
 import { languages, languageCopy, siteUi } from '../lib/translations';
 import LanguageMenu from './LanguageMenu';
 import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
@@ -34,13 +35,16 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     return translated ? '/blog/'+translated.slug+'/' : blogPath(lang);
   };
   const visibleProfiles = data?.profiles.filter(profile => profile.visible) ?? [];
-  const orderedProfiles = [...visibleProfiles].sort((a, b) => a.order - b.order || a._id.localeCompare(b._id));
+  const miraProfile = isHome ? findMiraProfile(visibleProfiles) as Profile | undefined : undefined;
+  const remaining = visibleProfiles.filter(profile => profile._id !== miraProfile?._id);
+  const orderedProfiles = [...remaining].sort((a, b) => a.order - b.order || a._id.localeCompare(b._id));
   const withPhotos = orderedProfiles.filter(profile => !!profile.photo);
   const withoutPhotos = orderedProfiles.filter(profile => !profile.photo);
-  const cards = slot === null ? visibleProfiles : [
+  const shuffled = slot === null ? remaining : [
     ...shuffledForSlot(withPhotos, slot, profile => profile._id),
     ...shuffledForSlot(withoutPhotos, slot, profile => profile._id),
   ];
+  const cards = miraProfile ? [miraProfile, ...shuffled] : shuffled;
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = direction; }, [language, direction]);
   useEffect(() => {
     let active = true, loading = false, boundaryTimer = 0;
@@ -88,6 +92,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       <div className={isHome ? "hero-intro chat-home-intro" : "hero-intro"}>
         <div className="site-title">{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}</div>
         <p className="hero-subtitle">{isHome ? homepage.intro : subtitleText}</p>
+        {miraProfile && <p className="hero-subtitle">{MIRA_INTRO}</p>}
         {!isHome && <span className="hero-tagline"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m4.5 10 3.2 3.2 7.6-7.6" strokeLinecap="round" strokeLinejoin="round"/></svg>{publicCopy.tagline}</span>}
       </div>
     </header>
