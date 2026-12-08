@@ -92,7 +92,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       <div className={isHome ? "hero-intro chat-home-intro" : "hero-intro"}>
         <div className="site-title">{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}</div>
         <p className="hero-subtitle">{isHome ? homepage.intro : subtitleText}</p>
-        {miraProfile && <p className="hero-subtitle">{MIRA_INTRO}</p>}
+        {miraProfile && <p className="chat-home-persona">{MIRA_INTRO}</p>}
         {!isHome && <span className="hero-tagline"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m4.5 10 3.2 3.2 7.6-7.6" strokeLinecap="round" strokeLinejoin="round"/></svg>{publicCopy.tagline}</span>}
       </div>
     </header>

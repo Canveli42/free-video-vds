@@ -267,6 +267,17 @@
   text-align: center;
 }
 .chat-landing .chat-home-intro .site-title { justify-content: center; }
+.chat-home-persona {
+  max-width: 580px;
+  margin: 14px auto 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  color: #18243b;
+  font-size: clamp(14px, 2vw, 16px);
+  font-weight: 650;
+  line-height: 1.5;
+}
 .chat-landing .chat-profiles { padding: 0 12px; }
 .chat-landing .chat-profile-photo { aspect-ratio: 1; }
 .chat-landing .chat-profile-details { padding: 10px; }
