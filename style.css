@@ -253,3 +253,36 @@
 .fv-privacy-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fv-privacy-actions button{background:#272f3b;color:#f5f7fa;border:1px solid #a3acc0;border-radius:6px;min-height:44px;padding:4px 8px;font-size:.84rem;font-weight:700}
 .fv-privacy-actions button:hover{background:#364255}
+.chat-landing .chat-home-header,
+.chat-landing .chat-profiles,
+.chat-landing .site-footer {
+  box-sizing: border-box;
+  max-width: 440px;
+  margin-inline: auto;
+}
+.chat-landing .hero-intro.chat-home-intro {
+  padding: 10px 4px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+}
+.chat-landing .chat-home-intro .site-title { justify-content: center; }
+.chat-landing .chat-profiles { padding: 0 12px; }
+.chat-landing .chat-profile-grid { grid-template-columns: minmax(0, 1fr); }
+.chat-landing .chat-profile-card { border-radius: 20px; }
+.chat-landing .chat-profile-photo { aspect-ratio: 1; }
+.chat-landing .chat-profile-details { gap: 10px; padding: 16px; }
+.chat-landing .chat-profile-details h3 { font-size: 23px; }
+.chat-landing .chat-profile-action { min-height: 48px; border-radius: 10px; font-size: 15px; }
+.chat-landing .chat-profile-action::after { content: none; }
+.chat-landing .chat-profile-report { font-size: 12px; }
+.chat-landing .chat-profile-empty { text-align: center; }
+.chat-landing .site-footer { justify-content: center; }
+.chat-landing-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
