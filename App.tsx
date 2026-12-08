@@ -6,11 +6,10 @@ import ProfilePage from './components/ProfilePage';
 import RegionPage from './components/RegionPage';
 import CountryPage from './components/CountryPage';
 import IntentPage from './components/IntentPage';
-import HomeIntro from './components/HomeIntro';
 import MetaPixelConsent from './components/MetaPixelConsent';
 import SiteSupport from './components/SiteSupport';
 
-export default function App({ page, initial, challenge, slug, language = 'ur', profile, city, country, cities, profiles, siblings, copy, lang, blogPage, intent, reportedProfile }: any) {
+export default function App({ page, initial, challenge, slug, language = 'ur', profile, city, country, cities, profiles, siblings, copy, lang, blogPage, intent, reportedProfile, renderedAt }: any) {
   if (page === 'admin') return <Admin initial={initial} />;
   if (page === 'login') return <Login unavailable={false} challenge={challenge} />;
   if (page === 'support') return <SiteSupport language={language} reportedProfile={reportedProfile} />;
@@ -23,12 +22,13 @@ export default function App({ page, initial, challenge, slug, language = 'ur', p
       <Gallery
         initial={initial}
         initialError={false}
-        blogMode={page === 'article' ? 'article' : page === 'blog' ? 'listing' : 'preview'}
+        blogMode={page === 'article' ? 'article' : page === 'blog' ? 'listing' : 'hidden'}
         blogSlug={slug}
         blogLanguage={language}
         blogPage={blogPage}
+        renderedAt={renderedAt}
       />
-      {page === 'home' && <><HomeIntro language={language} /><MetaPixelConsent language={language} /></>}
+      {page === 'home' && <MetaPixelConsent language={language} />}
       <VisitorTracker />
     </>
   );
