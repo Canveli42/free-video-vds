@@ -278,6 +278,13 @@
 .chat-landing .chat-profile-report { font-size: 12px; }
 .chat-landing .chat-profile-empty { text-align: center; }
 .chat-landing .site-footer { justify-content: center; }
+.chat-landing-age {
+  margin: 0 auto;
+  padding: 0 16px 24px;
+  text-align: center;
+  font-size: 13px;
+  color: #475569;
+}
 .chat-landing-label {
   position: absolute;
   width: 1px;
