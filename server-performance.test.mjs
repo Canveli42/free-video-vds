@@ -4,7 +4,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const insertProfile=seedDb.prepare('INSERT INTO records VALUES(?,?,?)');
  for(const [i,phone] of ['12025550101','12025550102'].entries()){
    const id='whatsapp-test-'+i;
-   insertProfile.run(id,'profile',JSON.stringify({_id:id,title:i===0?'NARİN':'mira',slug:id,anon:true,region:'karachi',photo:i===0?'/images/test-profile.webp':'/images/test-mira.webp',link:'https://wa.me/'+phone,order:i+1,visible:true,actionType:'whatsapp'}));
+   insertProfile.run(id,'profile',JSON.stringify({_id:id,title:i===0?'NARİN':'mira',slug:id,anon:true,region:'karachi',photo:i===0?'/images/test-profile.webp':'/images/test-mira.webp',link:'https://wa.me/'+phone,order:i+1,visible:i===0?undefined:true,actionType:'whatsapp'}));
  }
  seedDb.close();
  const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,DATA_DIR:dir,HOST:'127.0.0.1',PORT:'3198',PUBLIC_ORIGIN:base},stdio:['ignore','pipe','pipe']});let errors='';child.stderr.on('data',b=>errors+=b);let db;
@@ -63,6 +63,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const homepage = await (await fetch(base+'/')).text();
  assert.match(homepage,/<h3 dir="auto">PRIVATE_PANEL_NAME_TEST<\/h3>/);
  assert.match(homepage,/alt="Narin"/);
+ assert.equal((await post('/api/profile-click',{profileId:'whatsapp-test-0'})).status,200);
  assert.match(homepage,/alt="Mira"/);
  assert.equal(homepage.match(/<h3 dir="auto">([^<]+)<\/h3>/)?.[1],'Mira');
  assert.match(homepage,/Hi, I(?:&#x27;|')m Mira\. WhatsApp is easier for me — no sign-up, no app, no fee\./);
@@ -106,7 +107,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const added=await(await post('/api/casper/manage',{action:'add',actionType:'click'},cookie)).json();
  const addedAlias=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get(added.id).alias;assert.notEqual(addedAlias,alias);
  assert.equal((await post('/api/casper/manage',{action:'delete',id:added.id},cookie)).status,200);assert.equal(db.prepare('SELECT profile_id FROM public_aliases WHERE alias=?').get(addedAlias).profile_id,null);
- const counters=await(await post('/api/casper/manage',{action:'clickStats'},cookie)).json();assert.equal(counters.today['test-counter'],3);assert.equal(counters.viewsToday['test-counter'],8);
+ const counters=await(await post('/api/casper/manage',{action:'clickStats'},cookie)).json();assert.equal(counters.today['test-counter'],3);assert.equal(counters.today['whatsapp-test-0'],1);assert.equal(counters.viewsToday['test-counter'],8);
  for(const route of ['/ur/video-chat/pk/','/ur/bolge/karachi/','/chat-region.svg'])assert.equal((await fetch(base+route)).status,200,route);
  const report=await(await post('/api/casper/manage',{action:'trafficSources',range:'today'},cookie)).json();assert.equal(report.total,1);assert.equal(report.rows[0].source,'google');
  assert.equal((await(await post('/api/casper/manage',{action:'metrics'},cookie)).json()).today,1);
