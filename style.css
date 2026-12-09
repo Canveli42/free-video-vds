@@ -316,3 +316,4 @@
 .report-item.is-name{border-left-color:#5a6ea8}
 .report-item.is-swap{border-left-color:#7a5aa8}
 .report-detail{grid-column:1/-1;color:#c9c9c9;font-size:12px}
+.source-report summary{display:flex;flex-direction:column;gap:2px}
