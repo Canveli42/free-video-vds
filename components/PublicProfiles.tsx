@@ -35,18 +35,19 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
         const action = whatsappOnly ? 'Message on WhatsApp' : whatsapp ? copy.whatsapp : copy.open;
         const report = `${supportPath(language)}?profile=${encodeURIComponent(profile._id)}#contact`;
         return <article className="chat-profile-card" key={profile._id}>
-          {profile.photo ? <img className="chat-profile-photo"
+          <div className="chat-profile-media">
+            {profile.photo ? <img className="chat-profile-photo"
             {...imgAttrs(profile.photo, '(max-width: 520px) 46vw, 320px', 3 / 4)}
             loading={eager && index < 3 ? 'eager' : 'lazy'}
             fetchPriority={eager && index === 0 ? 'high' : undefined}
             alt={profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
+            {href ? <a className="chat-profile-cover" href={`/api/profile-contact/${encodeURIComponent(profile._id)}`} target="_blank" rel="noopener noreferrer" aria-label={`${profile.title} — ${action}`}></a> : null}
+            <span className={`chat-profile-badge${href ? '' : ' is-off'}`}>{href && whatsapp && <WhatsAppIcon />}<span>{href ? (whatsapp ? 'WhatsApp' : action) : copy.noContact}</span></span>
+          </div>
           <div className="chat-profile-details">
             <h3 dir="auto">{profile.title}</h3>
-            {href ? <a className={`chat-profile-action${whatsapp ? ' is-whatsapp' : ''}`}
-              href={`/api/profile-contact/${encodeURIComponent(profile._id)}`} target="_blank" rel="noopener noreferrer"
-              aria-label={`${profile.title} — ${action}`}>
-              {whatsapp && <WhatsAppIcon />}<span>{action}</span>
-            </a> : <span className="chat-profile-action chat-profile-unavailable">{copy.noContact}</span>}
+            {href ? <a className="chat-profile-cover" href={`/api/profile-contact/${encodeURIComponent(profile._id)}`} target="_blank" rel="noopener noreferrer" aria-label={`${profile.title} — ${action}`}></a> : null}
+            <span className={`chat-profile-badge${href ? '' : ' is-off'}`}>{href && whatsapp && <WhatsAppIcon />}<span>{href ? (whatsapp ? 'WhatsApp' : action) : copy.noContact}</span></span>
             {showReport && <a className="chat-profile-report" href={report} aria-label={`${profile.title} — ${copy.report}`}>{copy.report}</a>}
           </div>
         </article>;
