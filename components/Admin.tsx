@@ -174,7 +174,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
         </div>
         {clickError && <p className="status error" role="status">Tıklama sayıları güncellenemedi. Son alınan değerler gösteriliyor.</p>}
         <div className="profile-switcher" role="group" aria-label="Düzenlenecek profili seç">
-          {profiles.map((profile, index) => ({ profile, index })).sort((a, b) => (locks[a.profile._id] ? 1 : 0) - (locks[b.profile._id] ? 1 : 0)).map(({ profile, index }) => <button
+          {profiles.map((profile, index) => ({ profile, index })).sort((a, b) => (locks[a.profile._id] ? 1 : 0) - (locks[b.profile._id] ? 1 : 0) || (clickStats?.today[a.profile._id] ?? 0) - (clickStats?.today[b.profile._id] ?? 0) || a.index - b.index).map(({ profile, index }) => <button
             key={profile._id}
             type="button"
             className={`profile-tab${profile._id === activeProfileId ? ' active' : ''}${locks[profile._id] ? ' is-off' : ' is-open'}`}
