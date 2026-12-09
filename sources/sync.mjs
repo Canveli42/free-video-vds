@@ -27,13 +27,19 @@ const CITY=cfg('city_url')||'https://escortnews.eu/tr/escorts/Cyprus/Kyrenia.htm
 const BAND=Number(cfg('band')||20);
 const MAXSWAP=Number(cfg('max_swap')||10);
 const MISSING=Number(cfg('missing_days')||3)*86400000;
+import {notify} from './notify.mjs';
 const REGION=cfg('region')||'karachi';
 
 const putRec=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data');
 const getRec=id=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 const saveRec=p=>putRec.run(p._id,'profile',JSON.stringify(p));
 const EVENT_KEEP=7*86400000;
-const logEvent=(id,kind,detail)=>db.prepare('INSERT INTO source_changes(escort_id,kind,detail,created_at) VALUES(?,?,?,?)').run(id,kind,detail||null,Date.now());
+const pending=[];
+const KIND_TR={new:'yeni ilan',back:'ilan geri geldi',hidden:'ilan kalktı',phone:'numara değişti',name:'isim değişti',swap:'fotoğraf değişti'};
+const logEvent=(id,kind,name,detail)=>{
+  db.prepare('INSERT INTO source_changes(escort_id,kind,detail,created_at) VALUES(?,?,?,?)').run(id,kind,detail||null,Date.now());
+  pending.push((name||id)+' — '+(KIND_TR[kind]||kind)+(detail?' ('+detail+')':''));
+};
 
 function borrow(pid){
   const row=db.prepare('SELECT id,file FROM photo_pool WHERE in_use=0 AND id NOT IN (SELECT photo_id FROM photo_history WHERE profile_id=?) ORDER BY last_used_at ASC, random() LIMIT 1').get(pid);
@@ -62,8 +68,8 @@ function applyDetail(row){
   return detail(row.detail_url).then(d=>{
     if(!d)return;
     const phone=(d.whatsapp||d.phone||'').replace(/\D/g,'')||null;
-    if(row.name&&d.name&&row.name!==d.name)logEvent(row.escort_id,'name',row.name+' -> '+d.name);
-    if((row.phone||'')!==(phone||''))logEvent(row.escort_id,'phone',(row.phone||'yok')+' -> '+(phone||'yok'));
+    if(row.name&&d.name&&row.name!==d.name)logEvent(row.escort_id,'name',row.name,row.name+' -> '+d.name);
+    if((row.phone||'')!==(phone||''))logEvent(row.escort_id,'phone',row.name,(row.phone||'yok')+' -> '+(phone||'yok'));
     db.prepare('UPDATE source_profiles SET name=?,phone=?,content_hash=? WHERE escort_id=?')
       .run(d.name||row.name,phone,d.changed||null,row.escort_id);
     row.name=d.name||row.name;row.phone=phone;
@@ -72,9 +78,20 @@ function applyDetail(row){
   });
 }
 
-const listing=await listCity(CITY);
+let fails=Number(cfg('listing_fails')||0);
+let listing=[];
+for(let attempt=1;attempt<=3&&!listing.length;attempt++){
+  try{listing=await listCity(CITY)}catch(e){console.log('liste hatası',attempt,String(e?.message||e).slice(0,140))}
+  if(!listing.length){console.log('liste alınamadı, deneme',attempt);if(attempt<3)await new Promise(r=>setTimeout(r,attempt*30000))}
+}
 console.log('liste:',listing.length);
-if(!listing.length){console.log('liste alınamadı, durum korunuyor');await close();process.exit(0)}
+if(!listing.length){
+  fails++;setCfg('listing_fails',String(fails));
+  console.log('liste alınamadı, üst üste',fails,'durum korunuyor');
+  if(fails===3)await notify('UYARI: escortnews listesi 3 kez üst üste çekilemedi. Sync takıldı. Sunucuda: systemctl restart free-video-sync.service');
+  await close();process.exit(0)
+}
+if(fails){setCfg('listing_fails','0');if(fails>=3)await notify('Sync düzeldi, liste yeniden çekiliyor.')}
 
 const now=Date.now(),seen=new Set();
 for(const card of listing){
@@ -85,11 +102,11 @@ for(const card of listing){
       .run(card.escortId,'Girne',card.detailUrl,card.thumbHash,now,now,now);
     row=db.prepare('SELECT * FROM source_profiles WHERE escort_id=?').get(card.escortId);
     await applyDetail(row);
-    logEvent(card.escortId,'new',null);
+    logEvent(card.escortId,'new',row.name,null);
     ensureProfile(row);
     continue;
   }
-  if(row.missing_since)logEvent(card.escortId,'back',null);
+  if(row.missing_since)logEvent(card.escortId,'back',row.name,null);
   db.prepare('UPDATE source_profiles SET last_seen=?,missing_since=NULL,detail_url=? WHERE escort_id=?').run(now,card.detailUrl,card.escortId);
   if(row.thumb_hash!==card.thumbHash){
     db.prepare('UPDATE source_profiles SET thumb_hash=? WHERE escort_id=?').run(card.thumbHash,card.escortId);
@@ -108,7 +125,7 @@ for(const row of db.prepare('SELECT * FROM source_profiles WHERE missing_since I
   db.prepare('UPDATE source_profiles SET photo_id=NULL WHERE escort_id=?').run(row.escort_id);
   const p=row.profile_id&&getRec(row.profile_id);
   if(p){p.visible=false;saveRec(p)}
-  db.prepare('INSERT INTO source_changes(escort_id,kind,created_at) VALUES(?,?,?)').run(row.escort_id,'hidden',now);
+  logEvent(row.escort_id,'hidden',row.name,null);
 }
 
 const live=db.prepare("SELECT p.*,COALESCE((SELECT SUM(total) FROM clicks WHERE profile_id=p.profile_id),0) clicks FROM source_profiles p WHERE p.auto_hidden=0 AND p.profile_id IS NOT NULL").all();
@@ -127,7 +144,7 @@ for(const r of live.filter(r=>!r.locked&&r.swap_count<2&&r.band_entered_at<now-8
     .run(db.prepare('SELECT id FROM photo_pool WHERE file=?').get(file).id,now,r.escort_id);
   const p=getRec(r.profile_id);
   if(p){p.photo='/images/pool/t/'+file;saveRec(p)}
-  db.prepare('INSERT INTO source_changes(escort_id,kind,created_at) VALUES(?,?,?)').run(r.escort_id,'swap',now);
+  logEvent(r.escort_id,'swap',r.name,null);
 }
 
 const all=db.prepare("SELECT id,data FROM records WHERE kind='profile'").all().map(r=>({id:r.id,p:JSON.parse(r.data)})).filter(x=>x.p.visible!==false);
@@ -139,6 +156,11 @@ all.forEach((x,i)=>{x.p.order=i+1;saveRec(x.p)});
 const half=Math.ceil(all.length/2);
 for(const x of all.slice(0,half))db.prepare('UPDATE source_profiles SET last_shown_at=? WHERE profile_id=?').run(now,x.id);
 db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-EVENT_KEEP);
+if(pending.length){
+  const lines=pending.slice(0,20).join('\n');
+  const more=pending.length>20?'\n… +'+(pending.length-20)+' tane daha':'';
+  await notify('Sync raporu · '+pending.length+' değişiklik\n'+lines+more);
+}
 
 const free=db.prepare('SELECT COUNT(*) n FROM photo_pool WHERE in_use=0').get().n;
 console.log(`gorunur ${live.length}, bos foto ${free}`);
