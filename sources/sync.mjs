@@ -32,6 +32,8 @@ const REGION=cfg('region')||'karachi';
 const putRec=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data');
 const getRec=id=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 const saveRec=p=>putRec.run(p._id,'profile',JSON.stringify(p));
+const EVENT_KEEP=7*86400000;
+const logEvent=(id,kind,detail)=>db.prepare('INSERT INTO source_changes(escort_id,kind,detail,created_at) VALUES(?,?,?,?)').run(id,kind,detail||null,Date.now());
 
 function borrow(pid){
   const row=db.prepare('SELECT id,file FROM photo_pool WHERE in_use=0 AND id NOT IN (SELECT photo_id FROM photo_history WHERE profile_id=?) ORDER BY last_used_at ASC, random() LIMIT 1').get(pid);
@@ -60,6 +62,8 @@ function applyDetail(row){
   return detail(row.detail_url).then(d=>{
     if(!d)return;
     const phone=(d.whatsapp||d.phone||'').replace(/\D/g,'')||null;
+    if(row.name&&d.name&&row.name!==d.name)logEvent(row.escort_id,'name',row.name+' -> '+d.name);
+    if((row.phone||'')!==(phone||''))logEvent(row.escort_id,'phone',(row.phone||'yok')+' -> '+(phone||'yok'));
     db.prepare('UPDATE source_profiles SET name=?,phone=?,content_hash=? WHERE escort_id=?')
       .run(d.name||row.name,phone,d.changed||null,row.escort_id);
     row.name=d.name||row.name;row.phone=phone;
@@ -81,9 +85,11 @@ for(const card of listing){
       .run(card.escortId,'Girne',card.detailUrl,card.thumbHash,now,now,now);
     row=db.prepare('SELECT * FROM source_profiles WHERE escort_id=?').get(card.escortId);
     await applyDetail(row);
+    logEvent(card.escortId,'new',null);
     ensureProfile(row);
     continue;
   }
+  if(row.missing_since)logEvent(card.escortId,'back',null);
   db.prepare('UPDATE source_profiles SET last_seen=?,missing_since=NULL,detail_url=? WHERE escort_id=?').run(now,card.detailUrl,card.escortId);
   if(row.thumb_hash!==card.thumbHash){
     db.prepare('UPDATE source_profiles SET thumb_hash=? WHERE escort_id=?').run(card.thumbHash,card.escortId);
@@ -132,6 +138,7 @@ all.sort((a,b)=>Math.floor(a.c/BAND)-Math.floor(b.c/BAND)||a.s-b.s||a.id.localeC
 all.forEach((x,i)=>{x.p.order=i+1;saveRec(x.p)});
 const half=Math.ceil(all.length/2);
 for(const x of all.slice(0,half))db.prepare('UPDATE source_profiles SET last_shown_at=? WHERE profile_id=?').run(now,x.id);
+db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-EVENT_KEEP);
 
 const free=db.prepare('SELECT COUNT(*) n FROM photo_pool WHERE in_use=0').get().n;
 console.log(`gorunur ${live.length}, bos foto ${free}`);

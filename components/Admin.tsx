@@ -2,7 +2,6 @@ import { uploadPhoto } from '../lib/photo-upload.mjs';
 import TrafficSources from './TrafficSources';
 import SystemHealth from './SystemHealth';
 import { useEffect, useState } from 'react';
-import SupportInbox from './SupportInbox';
 import type { GalleryData, Profile } from './Gallery';
 import { profileDestination } from '../lib/profile-link';
 function contactLabel(value: string): string {
@@ -81,6 +80,10 @@ export default function Admin({ initial }: { initial: GalleryData }) {
   const [metrics, setMetrics] = useState<VisitorMetrics | null>(null);
   const [clickStats, setClickStats] = useState<ProfileClickStats | null>(null);
   const [locks, setLocks] = useState<Record<string, boolean>>({});
+  const [curPass, setCurPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [events, setEvents] = useState<{ id: number; kind: string; detail: string | null; created_at: number; name: string | null }[]>([]);
+  const [reportOpen, setReportOpen] = useState(false);
   const activeProfile = profiles.find(profile => profile._id === activeProfileId);
 
   useEffect(() => {
@@ -121,6 +124,15 @@ export default function Admin({ initial }: { initial: GalleryData }) {
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    if (!reportOpen) return;
+    let mounted = true;
+    const load = () => manage({ action: 'events' }).then((d: any) => { if (mounted) setEvents(d.events || []); }).catch(() => {});
+    load();
+    const timer = window.setInterval(load, 60000);
+    return () => { mounted = false; window.clearInterval(timer); };
+  }, [reportOpen]);
+
   const removeProfile = (id: string) => {
     const remaining = profiles.filter(profile => profile._id !== id);
     setProfiles(remaining);
@@ -148,7 +160,11 @@ export default function Admin({ initial }: { initial: GalleryData }) {
       {metrics && <p className="visitor-metrics-note">Son sorgu: {new Date(metrics.asOf).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })} · Son ziyaret kaydı: {metrics.lastRecordedAt ? new Date(metrics.lastRecordedAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : 'Henüz yok'}</p>}
       <p className="visitor-metrics-note">Panelin anonim ziyaretçi sayımı · Aktif: son 5 dk içinde siteyi açık tutan ziyaretçi tahmini · Gün başlangıcı Türkiye saatine göredir.</p>
 
-      <SupportInbox manage={manage} />
+      <details className="source-report panel" onToggle={e => setReportOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary><span>Son 7 günün raporu</span><small>Yeni ilan, ilan kalktı, numara ve foto değişimi</small></summary>
+        <div className="report-tools"><span className="hint">{events.length} kayıt · 7 günden eskiler otomatik silinir</span><button className="text-button hint" type="button" onClick={async () => { await manage({ action: 'clearEvents' }); setEvents([]); }}>Raporu temizle</button></div>
+        {!events.length ? <p className="hint">Henüz kayıt yok. İlk sync çalışmasından sonra burada görünür.</p> : <ul className="report-list">{events.map(e => <li key={e.id} className={'report-item is-' + e.kind}><time dateTime={new Date(e.created_at).toISOString()}>{new Date(e.created_at).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time><span className="report-kind">{({ new: 'Yeni ilan', back: 'İlan geri geldi', hidden: 'İlan kalktı', phone: 'Numara değişti', name: 'İsim değişti', swap: 'Fotoğraf değişti' } as Record<string, string>)[e.kind] || e.kind}</span><span className="report-name">{e.name || 'Bilinmeyen'}</span>{e.detail && <span className="report-detail" dir="ltr">{e.detail}</span>}</li>)}</ul>}
+      </details>
       <section className="profile-manager" aria-labelledby="profiles-title">
         <div className="row-heading">
           <h2 id="profiles-title">Profil kartları ({profiles.length})</h2>
@@ -193,6 +209,9 @@ export default function Admin({ initial }: { initial: GalleryData }) {
             {uploadStatus && <p className="hint" role="status" aria-live="polite">{uploadStatus}</p>}
             {adImage && <div className="ad-settings-preview"><img src={adImage} alt="Reklam görseli önizlemesi"/><button className="text-button hint" type="button" disabled={busy} onClick={() => setAdImage('')}>Reklam görselini kaldır</button></div>}
             <label className="field">Reklam tıklama bağlantısı<input type="text" inputMode="url" value={adLink} placeholder="ornek.com" maxLength={2048} onChange={e => setAdLink(e.target.value)}/></label>
+            <label className="field">Panel şifresi · mevcut<input type="password" value={curPass} autoComplete="current-password" onChange={e => setCurPass(e.target.value)}/></label>
+            <label className="field">Panel şifresi · yeni<input type="password" value={newPass} autoComplete="new-password" minLength={8} maxLength={128} onChange={e => setNewPass(e.target.value)}/></label>
+            <div className="field"><button className="button" type="button" disabled={busy || newPass.length < 8 || !curPass} onClick={async () => { setBusy(true); setError(''); try { await manage({ action: 'password', current: curPass, next: newPass }); setCurPass(''); setNewPass(''); setNotice('Panel şifresi değişti, diğer oturumlar kapatıldı.'); } catch (err) { setError((err as Error).message); } finally { setBusy(false); } }}>Şifreyi değiştir</button></div>
           </div>
           <p className="hint">Varsayılan yalnızca yeni profillerde kullanılır. Her profilin WhatsApp simgesini veya Click yazısını ayrı seçebilirsin. Reklam görseline bir bağlantı eklersen tıklanınca yeni sekmede açılır.</p>
           {error && <p className="error hint" role="alert">{error}</p>}
