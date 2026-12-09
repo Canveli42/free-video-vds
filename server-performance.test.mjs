@@ -83,6 +83,12 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
    assert.equal(db.prepare('SELECT total FROM clicks WHERE profile_id=?').get(id).total,1);
    const stats=await (await post('/api/casper/manage',{action:'clickStats'},cookie)).json();
    assert.equal(stats.today[id],1);
+   const gesture = base+path+'?open='+crypto.randomUUID();
+   await Promise.all([fetch(gesture,{redirect:'manual'}),fetch(gesture,{redirect:'manual'})]);
+   const repeat = await fetch(base+path+'?open='+crypto.randomUUID(),{redirect:'manual'});
+   assert.equal(repeat.headers.get('location'),'https://wa.me/'+phone);
+   const after = await (await post('/api/casper/manage',{action:'clickStats'},cookie)).json();
+   assert.equal(after.today[id],3);
  }
  assert.doesNotMatch(homepage,/chat-profile-report|offline-label/);
  assert.match(homepage,/href="\/legal\/terms\.html"/);

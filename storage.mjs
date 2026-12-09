@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS public_aliases(alias TEXT PRIMARY KEY, profile_id TEX
 CREATE TRIGGER IF NOT EXISTS release_public_alias AFTER DELETE ON records WHEN OLD.kind='profile' BEGIN UPDATE public_aliases SET profile_id=NULL WHERE profile_id=OLD.id; END;
 CREATE TABLE IF NOT EXISTS visitors(id TEXT NOT NULL,day TEXT NOT NULL,last_seen INTEGER NOT NULL,PRIMARY KEY(id,day));
 CREATE TABLE IF NOT EXISTS clicks(profile_id TEXT NOT NULL,day TEXT NOT NULL,total INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(profile_id,day));
+CREATE TABLE IF NOT EXISTS contact_opens(profile_id TEXT NOT NULL,open_id TEXT NOT NULL,recorded_at INTEGER NOT NULL,PRIMARY KEY(profile_id,open_id));
+CREATE INDEX IF NOT EXISTS contact_opens_time ON contact_opens(recorded_at);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY,count INTEGER NOT NULL,expires INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS visitors_day ON visitors(day);

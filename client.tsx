@@ -1,3 +1,16 @@
 import {hydrateRoot} from 'react-dom/client';
 import App from './App';
+function identifyContactOpen(event: MouseEvent) {
+  if (!(event.target instanceof Element)) return;
+  const link = event.target.closest<HTMLAnchorElement>('a[href^="/api/profile-contact/"]');
+  if (!link || !globalThis.crypto?.randomUUID) return;
+  const url = new URL(link.href);
+  url.searchParams.set('open', crypto.randomUUID());
+  link.setAttribute('href', url.pathname + url.search);
+}
+document.addEventListener('click', identifyContactOpen, true);
+document.addEventListener('auxclick', event => {
+  if (event.button === 1) identifyContactOpen(event);
+}, true);
+
 hydrateRoot(document.getElementById('app')!,<App {...JSON.parse(document.getElementById('initial-data')!.textContent!)}/>);

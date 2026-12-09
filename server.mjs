@@ -102,6 +102,25 @@ app.post('/api/visitor',origin,(req,res)=>{
  if(acquisition||entryId)recordSource(db,id,day,acquisition,now,entryId);
  res.json({ok:true});
 });
+const incrementContact = db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,1) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+1');
+const rememberContact = db.prepare('INSERT INTO contact_opens(profile_id,open_id,recorded_at) VALUES(?,?,?) ON CONFLICT(profile_id,open_id) DO NOTHING');
+const expireContacts = db.prepare('DELETE FROM contact_opens WHERE recorded_at < ?');
+function recordContact(profileId, openId) {
+  if (typeof openId !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(openId)) {
+    incrementContact.run(profileId, dayKey());
+    return;
+  }
+  const now = Date.now();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    expireContacts.run(now - 86400000);
+    if (rememberContact.run(profileId, openId, now).changes) incrementContact.run(profileId, dayKey(now));
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
 app.get('/api/profile-contact/:id', (req, res) => {
   const profile = get(req.params.id);
   if (profile?._id !== req.params.id || profile.visible === false || !profile.link) return res.sendStatus(404);
@@ -110,8 +129,7 @@ app.get('/api/profile-contact/:id', (req, res) => {
   if (!target) return res.sendStatus(404);
   const purpose = [req.get('purpose'), req.get('sec-purpose')].join(' ');
   if (req.method === 'GET' && !/prefetch|prerender/i.test(purpose)) {
-    db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,1) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+1')
-      .run(profile._id, dayKey());
+    recordContact(profile._id, req.query.open);
   }
   res.set('X-Robots-Tag', 'noindex, nofollow').redirect(302, target);
 });
