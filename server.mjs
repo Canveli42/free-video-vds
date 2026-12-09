@@ -13,6 +13,7 @@ import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {db,get,put,gallery,publicGallery,publicProfile,dayKey,metrics,clickStats,dataDir,allProfiles,bySlug,byRegion,regionCounts,backfillProfiles} from './storage.mjs';
 import {render,findBlogPost,blogPosts,profileDestination} from './dist/render.mjs';
+import {findMiraProfile} from './lib/home-profile.mjs';
 import {supportCopy,supportPath} from './lib/support-copy.mjs';
 import {createSupportStore} from './lib/support-store.mjs';
 import {cities,cityBySlug,countryByCode,citiesOf,countries,cityName} from './lib/regions.mjs';
@@ -29,6 +30,7 @@ const publicOrigin=process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN).
 if(process.env.NODE_ENV==='production'&&!publicOrigin)throw Error('PUBLIC_ORIGIN gerekli.');
 const uploadDir=resolve(dataDir,'uploads');mkdirSync(uploadDir,{recursive:true});
 const hash=v=>createHash('sha256').update(v).digest('hex');
+const metaPixelHead=readFileSync(resolve('dist/meta-pixel-head.js'),'utf8');
 const assetVersions={css:hash(readFileSync(resolve('dist/style.css'))).slice(0,12),js:hash(readFileSync(resolve('dist/client.js'))).slice(0,12)};
 let key=get('challenge-key');if(!key){key=randomBytes(32).toString('hex');put('challenge-key','private',key)}
 const sign=v=>createHmac('sha256',key).update(v).digest('hex');
@@ -39,11 +41,12 @@ app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-P
 app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+new URL(publicOrigin).hostname.toLowerCase())return res.redirect(301,publicOrigin+req.originalUrl);next()});
 app.use(express.json({limit:'32kb'}));
 app.use('/legal',express.static(resolve('public/legal'),{index:false,maxAge:'1h'}));
-setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'},{path:'/mira/',safe:'mira.html',money:'/en/'}]});
+setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'}]});
 const operations=createOperations({dataDir,db});
 const support=createSupportStore(db);
 function detectLang(req){return detectPublicLanguage(req.headers['accept-language']||'',req.headers.cookie||'');}
 const querySuffix=req=>req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'';
+app.get(['/mira','/mira/'],(req,res)=>res.redirect(301,'/en/'+querySuffix(req)));
 function negotiated(req,res){res.vary('Accept-Language');res.vary('Cookie');res.set('Cache-Control','private, no-store');return detectLang(req);}
 // IndexNow anahtar dosyası
 app.get('/f7c1a9e4b2d6538a0c5f4e7b9d1a3c60.txt', (req, res) => res.type('text/plain').send('f7c1a9e4b2d6538a0c5f4e7b9d1a3c60'));
@@ -75,7 +78,7 @@ function authorized(req){const token=cookie(req);if(!/^[a-f0-9]{64}$/.test(token
 function auth(req,res,next){if(!authorized(req))return res.status(401).json({error:'Tekrar giriş yapın.'});next()}
 function origin(req,res,next){const expected=publicOrigin||`http://${req.headers.host}`;if(req.get('origin')!==expected)return res.status(403).json({error:'İstek doğrulanamadı.'});next()}
 function challenge(){const a=1+Math.floor(Math.random()*9),b=1+Math.floor(Math.random()*9);const payload=Buffer.from(JSON.stringify({a,b,expires:Date.now()+300000,nonce:randomBytes(12).toString('hex')})).toString('base64url');return {question:`${a} + ${b} = ?`,token:payload+'.'+sign(payload)}}
-app.get('/api/gallery',(_req,res)=>res.json(publicGallery()));
+app.get('/api/gallery',(req,res)=>res.json(publicGallery({ usePanelTitles:req.query.view==='home' })));
 function reportProfile(id) {
   if (typeof id !== 'string' || !id || id.length > 160) return null;
   const profile = get(id);
@@ -106,7 +109,20 @@ app.post('/api/casper/logout',origin,(req,res)=>{db.prepare('DELETE FROM session
 const string=(v,max=200)=>{if(typeof v!=='string'||v.length>max)throw Error('Alan uzunluğunu kontrol edin.');return v.trim()};
 const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');if(v.startsWith('/uploads/'))protectUpload(db,v);return v};
 app.post('/api/casper/manage',origin,auth,(req,res)=>{try{const b=req.body;if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json(operations.status());if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey()));
-if(b.action==='cloak')return res.json(cloakReport(dataDir,b.range));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json(clickStats());if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
+if(b.action==='cloak')return res.json(cloakReport(dataDir,b.range));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json(clickStats());
+if(b.action==='sourceLocks'){
+ const map={};
+ for(const r of db.prepare('SELECT profile_id,locked FROM source_profiles WHERE profile_id IS NOT NULL').all())map[r.profile_id]=!!r.locked;
+ return res.json({locks:map});
+}
+if(b.action==='sourceToggle'){
+ const row=db.prepare('SELECT escort_id,profile_id,locked FROM source_profiles WHERE profile_id=? OR escort_id=?').get(String(b.profileId||''),String(b.escortId||''));
+ if(!row)return res.status(404).json({error:'Profil yok.'});
+ const on=!row.locked;
+ db.prepare('UPDATE source_profiles SET locked=? WHERE escort_id=?').run(on?1:0,row.escort_id);
+ if(row.profile_id){const p=get(row.profile_id);if(p){p.visible=!on;put(row.profile_id,'profile',p)}}
+ return res.json({ok:true,locked:on});
+}if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
 if(b.action==='add'){if(!['click','whatsapp'].includes(b.actionType))throw Error('Kart seçeneği geçersiz.');const id=crypto.randomUUID(),all=allProfiles();put(id,'profile',{_id:id,title:'Yeni profil',slug:anonSlug(id),anon:true,label:labelFor(id),name:nameFor(id),age:ageFor(id),photo:'',link:'',order:Date.now(),visible:true,actionType:b.actionType,region:pickRegion(all)});return res.json({ok:true,id})}
 if(typeof b.id!=='string'||!get(b.id)||!gallery().profiles.some(p=>p._id===b.id))return res.status(404).json({error:'Profil bulunamadı.'});if(b.action==='delete'){db.prepare("DELETE FROM records WHERE id=? AND kind='profile'").run(b.id);return res.json({ok:true})}if(b.action!=='save')throw Error('İşlem geçersiz.');if(!['click','whatsapp'].includes(b.actionType)||typeof b.visible!=='boolean'||!Number.isFinite(b.order)||b.order<0||b.order>1e15)throw Error('Profil bilgileri geçersiz.');const old=get(b.id),title=string(b.title,150);put(b.id,'profile',{...old,title,slug:old.slug||anonSlug(b.id),photo:photo(b.photo),link:profileDestination(string(b.link,2048)),order:b.order,visible:b.visible,actionType:b.actionType});res.json({ok:true})}catch(e){res.status(400).json({error:e.message})}});
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:6*1024*1024,files:1,fields:0}});
@@ -115,12 +131,14 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 app.use((req,res,next)=>{
   if(req.method!=='GET'&&req.method!=='HEAD')return next();
   if(/^\/blog\/bn\/?$/.test(req.path))return res.redirect(301,'/blog/'+querySuffix(req));
-  if((/^\/(?:ur|en|tr)$/.test(req.path)||/^\/blog(?:\/[^/]+)*$/.test(req.path))&&!req.path.endsWith('/'))return res.redirect(301,req.path+'/'+querySuffix(req));
+  if(req.path==='/en')return res.redirect(301,'/en/'+querySuffix(req));
+  if(/^\/(?:ur|tr)\/?$/.test(req.path))return res.redirect(301,'/'+querySuffix(req));
+  if(/^\/blog(?:\/[^/]+)*$/.test(req.path)&&!req.path.endsWith('/'))return res.redirect(301,req.path+'/'+querySuffix(req));
   next();
 });
 app.get('/robots.txt',(req,res)=>res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /casper\nSitemap: ${publicOrigin||'http://'+req.headers.host}/sitemap.xml\n`));
 function pageUrls(){
-  const urls=['/','/en/','/tr/',...blogPosts.map(p=>'/blog/'+p.slug+'/')];
+  const urls=['/',...blogPosts.map(p=>'/blog/'+p.slug+'/')];
   for(const lang of LANGS) {
     const count=Math.max(1,Math.ceil(blogPosts.filter(p=>(p.language||'ur')===lang).length/20));
     for(let page=1;page<=count;page++) urls.push(blogPagePath(lang,page));
@@ -140,9 +158,10 @@ function shell(req,res,props,meta){
   const lang=meta.lang||'en';
   const socialImage=meta.image||base+'/blog-assets/conversation-v3-1200.webp';
   const serialized=JSON.stringify(props).replace(/</g,'\\u003c');
+  const pixel=props.page==='home'&&req.query.utm_source==='facebook'?'<script id="meta-pixel-head">'+metaPixelHead+'</script>':'';
   const ld=(meta.schemas||[]).map(s=>`<script type="application/ld+json">${JSON.stringify(s).replace(/</g,'\\u003c')}</script>`).join('');
   const alternates=meta.alternates?meta.alternates.map(a=>`<link rel="alternate" hreflang="${a.lang}" href="${esc(base+a.path)}">`).join(''):'';
-  res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${{en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'}[lang]}"><meta property="og:type" content="${meta.type||'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(socialImage)}">${meta.imageAlt?`<meta property="og:image:alt" content="${esc(meta.imageAlt)}"><meta name="twitter:image:alt" content="${esc(meta.imageAlt)}">`:``}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(socialImage)}"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="robots" content="${meta.noindex?'noindex,nofollow':'max-image-preview:large'}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}</head><body><script>/*early visitor*/(function(){try{var K="cas_visitor_id_v1";var id=localStorage.getItem(K);if(!id||!/^[a-f0-9-]{36}$/i.test(id)){id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():"";if(!id)return;localStorage.setItem(K,id);}var p=new URLSearchParams(location.search);var ref="";try{ref=new URL(document.referrer).origin}catch(e){}var b=JSON.stringify({visitorId:id,acquisition:{referrer:ref,source:(p.get("utm_source")||"").slice(0,256),medium:(p.get("utm_medium")||"").slice(0,256),googleAd:p.has("gclid")||p.has("gbraid")||p.has("wbraid")}});var x=new XMLHttpRequest();x.open("POST","/api/visitor",true);x.setRequestHeader("Content-Type","application/json");x.send(b);}catch(e){}})();</script><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="/assets/client.js?v=${assetVersions.js}"></script></body></html>`);
+  res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${{en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'}[lang]}"><meta property="og:type" content="${meta.type||'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(socialImage)}">${meta.imageAlt?`<meta property="og:image:alt" content="${esc(meta.imageAlt)}"><meta name="twitter:image:alt" content="${esc(meta.imageAlt)}">`:``}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(socialImage)}"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="robots" content="${meta.noindex?'noindex,nofollow':'max-image-preview:large'}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}${pixel}</head><body><script>/*early visitor*/(function(){try{var K="cas_visitor_id_v1";var id=localStorage.getItem(K);if(!id||!/^[a-f0-9-]{36}$/i.test(id)){id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():"";if(!id)return;localStorage.setItem(K,id);}var p=new URLSearchParams(location.search);var ref="";try{ref=new URL(document.referrer).origin}catch(e){}var b=JSON.stringify({visitorId:id,acquisition:{referrer:ref,source:(p.get("utm_source")||"").slice(0,256),medium:(p.get("utm_medium")||"").slice(0,256),googleAd:p.has("gclid")||p.has("gbraid")||p.has("wbraid")}});var x=new XMLHttpRequest();x.open("POST","/api/visitor",true);x.setRequestHeader("Content-Type","application/json");x.send(b);}catch(e){}})();</script><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="/assets/client.js?v=${assetVersions.js}"></script></body></html>`);
 }
 const profileView=publicProfile;
 app.get(['/p/:slug','/p/:slug/'],(req,res)=>{const p=bySlug(req.params.slug);if(!p||p.visible===false)return res.status(404).send('Profil bulunamadı.');let target;try{target=profileDestination(p.link)}catch{return res.status(404).send('Profil bağlantısı bulunamadı.')}if(!target)return res.status(404).send('Profil bağlantısı bulunamadı.');res.redirect(302,target)});
@@ -194,17 +213,17 @@ app.get(['/bolge/:slug','/bolge/:slug/'],(req,res)=>renderContent('bolge',req.pa
 app.get(['/:lang/bolge/:slug','/:lang/bolge/:slug/'],(req,res)=>renderContent('bolge',req.params.slug,req,res,req.params.lang));
 app.get(['/video-chat/:slug','/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res));
 app.get(['/:lang/video-chat/:slug','/:lang/video-chat/:slug/'],(req,res)=>renderContent(countryByCode(req.params.slug)?'ulke':'niyet',req.params.slug,req,res,req.params.lang));
-app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
+app.get(['/','/en/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
   const path=req.path.replace(/\/$/,'')||'/';
   if(path==='/casper'){
     const props=authorized(req)?{page:'admin',initial:gallery()}:{page:'login',challenge:challenge()};
     return shell(req,res,props,{lang:'tr',title:'CAS Ajansı · Yönetim',description:'Yönetim paneli',canonicalPath:'/casper',noindex:true});
   }
-  const isHome=path==='/'||/^\/(ur|en|tr)$/.test(path);
+  const isHome=path==='/'||path==='/en';
   let language='ur',page='home',blogPage=1,post,slug;
   if(isHome){
-    language=path==='/'?negotiated(req,res):path.slice(1);
-    if(path==='/'&&language!=='ur')return res.redirect(302,homePath(language)+querySuffix(req));
+    language='en';
+    res.set('Cache-Control','private, no-store');
   }else{
     const listing=/^\/blog(?:\/(en|tr))?(?:\/page\/(\d+))?$/.exec(path);
     if(listing){
@@ -218,15 +237,18 @@ app.get(['/','/ur/','/en/','/tr/','/casper','/blog/','/blog/en/','/blog/tr/','/b
     }
   }
   const t=homeCopy[language],base=publicOrigin||'http://'+req.headers.host;
-  const canonicalPath=page==='home'?homeCanonical(language):page==='blog'?blogPagePath(language,blogPage):'/blog/'+post.slug+'/';
+  const canonicalPath=page==='home'?'/':page==='blog'?blogPagePath(language,blogPage):'/blog/'+post.slug+'/';
   const canonical=base+canonicalPath;
-  const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):t.seoTitle))+' | Free Video Chat Live';
+  const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):supportCopy[language].headline))+' | Free Video Chat Live';
   const description=post?.excerpt||(page==='blog'?t.blogDesc:supportCopy[language].intro);
-  const image=post?.image?new URL(post.image,base).href:undefined;
-  const alternates=page==='home'?[...LANGS.map(lang=>({lang,path:homeCanonical(lang)})),{lang:'x-default',path:'/en/'}]:page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
-  const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:LANGS};
+  const initial=publicGallery({ usePanelTitles:isHome });
+  const previewProfile=isHome?(findMiraProfile(initial.profiles)||initial.profiles.find(profile=>profile.photo)):undefined;
+  const imagePath=isHome?(previewProfile?.photo||'/favicon-32.png'):post?.image;
+  const image=imagePath?new URL(imagePath,base).href:undefined;
+  const alternates=page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;
+  const schema=post?{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.excerpt,datePublished:post.publishedAt,dateModified:post.publishedAt,inLanguage:language,mainEntityOfPage:canonical,url:canonical,image,author:{'@type':'Organization',name:'Free Video Chat Live'},publisher:{'@type':'Organization',name:'Free Video Chat Live'}}:page==='blog'?{'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url:canonical,inLanguage:language,isPartOf:{'@type':'WebSite',name:'Free Video Chat Live',url:base+'/'}}:{'@context':'https://schema.org','@type':'WebSite',name:'Free Video Chat Live',url:base+'/',inLanguage:language};
   const schemas=[schema];if(post)schemas.push({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:t.blog,item:base+blogPath(language)},{'@type':'ListItem',position:2,name:post.title,item:canonical}]});
-  shell(req,res,{page,initial:publicGallery(),language,slug,blogPage},{lang:language,title,description,canonicalPath,type:post?'article':'website',image,imageAlt:post?.imageAlt,alternates,schemas});
+  shell(req,res,{page,initial,language,slug,blogPage,renderedAt:isHome?Date.now():undefined},{lang:language,title,description,canonicalPath,type:post?'article':'website',image,imageAlt:previewProfile?.title||post?.imageAlt,alternates,schemas});
 });
 function notFound(req,res,forced){
   const prefix=/^\/(ur|en|tr)(?:\/|$)/.exec(req.path)?.[1];

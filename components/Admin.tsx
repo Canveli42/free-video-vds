@@ -80,6 +80,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
   const [metricsError, setMetricsError] = useState('');
   const [metrics, setMetrics] = useState<VisitorMetrics | null>(null);
   const [clickStats, setClickStats] = useState<ProfileClickStats | null>(null);
+  const [locks, setLocks] = useState<Record<string, boolean>>({});
   const activeProfile = profiles.find(profile => profile._id === activeProfileId);
 
   useEffect(() => {
@@ -114,6 +115,12 @@ export default function Admin({ initial }: { initial: GalleryData }) {
     return () => { mounted = false; window.clearInterval(timer); };
   }, []);
 
+  useEffect(() => {
+    let mounted = true;
+    manage({ action: 'sourceLocks' }).then((d: any) => { if (mounted) setLocks(d.locks || {}); }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
   const removeProfile = (id: string) => {
     const remaining = profiles.filter(profile => profile._id !== id);
     setProfiles(remaining);
@@ -145,34 +152,18 @@ export default function Admin({ initial }: { initial: GalleryData }) {
       <section className="profile-manager" aria-labelledby="profiles-title">
         <div className="row-heading">
           <h2 id="profiles-title">Profil kartları ({profiles.length})</h2>
-          <button className="button primary" disabled={busy} onClick={async () => {
-            setBusy(true); setError('');
-            try {
-              const actionType = useClick ? 'click' : 'whatsapp';
-              const data = await manage({ action: 'add', actionType });
-              const next = { _id: data.id, title: 'Yeni profil', photo: '', link: '', order: Date.now(), visible: true, actionType };
-              setProfiles(old => [...old, next]);
-              setActiveProfileId(next._id);
-              setNotice('Yeni profil eklendi. Fotoğrafını ve bağlantısını seçip kaydet.');
-            } catch (err) { setError((err as Error).message); }
-            finally { setBusy(false); }
-          }}>Yeni profil ekle</button>
+
         </div>
-        <p className="hint">Bir modeli seçerek bilgilerini açıp düzenle. WhatsApp için numara, başka bir siteye yönlendirmek için web adresi girebilirsin. Büyük fotoğraflar kalite korunarak otomatik küçültülür.</p>
-        {error && <p className="error hint" role="alert">{error}</p>}
         <div className="profile-switcher" role="group" aria-label="Düzenlenecek profili seç">
           {profiles.map((profile, index) => <button
             key={profile._id}
             type="button"
-            className={`profile-tab${profile._id === activeProfileId ? ' active' : ''}`}
+            className={`profile-tab${profile._id === activeProfileId ? ' active' : ''}${locks[profile._id] ? ' is-off' : ''}`}
             aria-pressed={profile._id === activeProfileId}
             onClick={() => { setActiveProfileId(profile._id); setError(''); }}
-          ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Kart bağlantısına yapılan tıklama sayısı; benzersiz kişi sayısı değildir."><small>Bugün: {clickStats ? clickStats.today[profile._id] ?? 0 : '—'}</small><small>Dün: {clickStats ? clickStats.yesterday[profile._id] ?? 0 : '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small><small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small></button>)}
+          ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Kart bağlantısına yapılan tıklama sayısı; benzersiz kişi sayısı değildir."><small>Bugün: {clickStats ? clickStats.today[profile._id] ?? 0 : '—'}</small><small>Dün: {clickStats ? clickStats.yesterday[profile._id] ?? 0 : '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small><small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small>{profile._id.startsWith('src') && <span className={`profile-tab-lock${locks[profile._id] ? ' on' : ''}`} role="button" title={locks[profile._id] ? 'Sitede kapali, acmak icin bas' : 'Sitede acik, kapatmak icin bas'} onClick={async e => { e.stopPropagation(); e.preventDefault(); try { const d = await manage({ action: 'sourceToggle', profileId: profile._id }); setLocks(old => ({ ...old, [profile._id]: d.locked })); setProfiles(old => old.map(p => p._id === profile._id ? { ...p, visible: !d.locked } : p)); setNotice((profile.title || 'Profil') + (d.locked ? ' sitede kapatildi.' : ' yeniden acildi.')); } catch (err) { setError((err as Error).message); } }}>{locks[profile._id] ? 'Kapali' : 'Acik'}</span>}</button>)}
         </div>
-        {activeProfile
-          ? <Editor key={activeProfile._id} profile={activeProfile} defaultActionType={useClick ? 'click' : 'whatsapp'} removed={removeProfile} saved={updated => setProfiles(old => old.map(item => item._id === updated._id ? updated : item))} notice={setNotice}/>
-          : <p className="empty">Henüz profil yok. Başlamak için “Yeni profil ekle” düğmesine bas.</p>}
-      </section>
+</section>
 
       <details className="site-settings panel">
         <summary><span>Site ayarları</span><small>Başlık, renkler ve tarayıcı sekmesi adı</small></summary>

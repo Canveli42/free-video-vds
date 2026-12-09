@@ -5,7 +5,7 @@ import { eligibleAdLanding, readMarketingChoice, saveMarketingChoice, syncMetaPi
 const tr = 'utm_source=facebook&utm_medium=paid_social&utm_campaign=tr_traffic&utm_content=tr_image';
 const pk = 'utm_source=facebook&utm_medium=paid_social&utm_campaign=pk_traffic&utm_content=pk_image';
 const root = 'https://freevideochatlive.com';
-function fakeWindow(href = root + '/tr/?' + tr) {
+function fakeWindow(href = root + '/?utm_source=facebook') {
   const scripts = [], cookies = [], storage = new Map();
   const win = {
     location: { href },
@@ -23,18 +23,21 @@ function fakeWindow(href = root + '/tr/?' + tr) {
   return { win, scripts, cookies, storage };
 }
 
-test('only the two paid ad links on public home routes are eligible', () => {
-  assert(eligibleAdLanding(root + '/tr/?' + tr, 'https://l.facebook.com/'));
+test('Facebook-tagged public home routes are eligible without a specific campaign', () => {
+  assert(eligibleAdLanding(root + '/?utm_source=facebook', 'https://l.facebook.com/'));
+  assert(eligibleAdLanding(root + '/en/?safe=1&utm_source=facebook'));
+  assert(eligibleAdLanding(root + '/en/?utm_source=facebook&utm_campaign=new_campaign'));
   assert(eligibleAdLanding(root + '/?' + pk + '&fbclid=test_123-ABC'));
-  for (const path of ['/casper','/p/profile/','/tr/bolge/karachi/','/blog/']) {
+  for (const path of ['/casper','/p/profile/','/tr/','/tr/bolge/karachi/','/blog/','/mira/']) {
     assert.equal(eligibleAdLanding(root + path + '?' + tr), false);
   }
   for (const suffix of ['&phone=123','&utm_content=tr_image','#contact','&fbclid=with%20spaces']) {
     assert.equal(eligibleAdLanding(root + '/?' + tr + suffix), false);
   }
   assert.equal(eligibleAdLanding('https://example.com/?' + tr), false);
-  assert.equal(eligibleAdLanding(root + '/?' + tr.replace('tr_image','pk_image')), false);
-  assert.equal(eligibleAdLanding(root + '/?utm_source=facebook'), false);
+  assert.equal(eligibleAdLanding(root + '/?utm_source=google'), false);
+  assert.equal(eligibleAdLanding(root + '/?utm_campaign=facebook'), false);
+  assert.equal(eligibleAdLanding(root + '/?fbclid=abc'), false);
   assert.equal(eligibleAdLanding(root + '/?' + tr,'https://www.facebook.com/private?x=1'), false);
 });
 
@@ -93,4 +96,16 @@ test('withdrawal while script is loading cancels initialization', () => {
   assert(scripts[0].removed);
   assert.equal(win.fbq,undefined);
   assert.deepEqual(stub.queue,[]);
+});
+
+test('the inline and hydrated bundles share one installation and can revoke it', async () => {
+  const { syncMetaPixel: syncHead } = await import('./lib/meta-pixel.mjs?head');
+  const { win, scripts } = fakeWindow();
+  syncHead(win, true);
+  scripts[0].onload();
+  syncMetaPixel(win, true);
+  assert.equal(scripts.length, 1);
+  assert.equal(win.fbq.queue.filter(args => args[0] === 'trackSingle').length, 1);
+  syncMetaPixel(win, false);
+  assert.deepEqual(win.fbq.queue.at(-1), ['consent', 'revoke']);
 });

@@ -39,8 +39,16 @@ export function publicAlias(id){
 export function publicProfile(p){
  return {_id:p._id,title:publicAlias(p._id),slug:p.slug,photo:p.photo,link:p.link,order:p.order,visible:p.visible,actionType:p.actionType,bio:{ur:PUBLIC_BIO}};
 }
-export function publicGallery(){
- const g=gallery();return {settings:g.settings,profiles:g.profiles.filter(p=>p.visible!==false).map(publicProfile)};
+export function publicGallery({ usePanelTitles = false } = {}) {
+ const {settings,profiles}=gallery();
+ return {
+  settings,
+  profiles:profiles.filter(p=>p.visible!==false).map(p=>{
+   const profile=publicProfile(p);
+   if(usePanelTitles)profile.title=typeof p.title==='string'&&p.title.trim()?p.title:'Profile';
+   return profile;
+  })
+ };
 }
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 export const put=(id,kind,value)=>{const result=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));if(kind==='profile')publicAlias(id);return result};
@@ -62,11 +70,15 @@ export const regionCounts = () => {
 };
 
 export function backfillProfiles() {
+  const titleMigration = 'homepage-profile-title-casing-v1';
+  const titles = get(titleMigration) ? null : new Map([['mira','Mira'],['NARİN','Narin']]);
   const rows = db.prepare("SELECT id,data FROM records WHERE kind='profile'").all();
   const current = rows.map(r => JSON.parse(r.data));
   for (const r of rows) {
     const p = JSON.parse(r.data);
     let dirty = false;
+    const title = titles?.get(p.title);
+    if (title) { p.title = title; dirty = true; }
     if (!p.anon || !p.slug) { p.slug = anonSlug(r.id); p.anon = true; dirty = true; }
     if (!p.label) { p.label = labelFor(r.id); dirty = true; }
     if (!p.name) { p.name = nameFor(r.id); dirty = true; }
@@ -75,4 +87,5 @@ export function backfillProfiles() {
     if (dirty) put(r.id, 'profile', p);
     publicAlias(r.id);
   }
+  if(titles)put(titleMigration,'config',true);
 }
