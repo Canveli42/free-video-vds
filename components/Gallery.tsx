@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { imgAttrs } from '../wix/media';
 import { SHUFFLE_INTERVAL } from '../lib/shuffle';
-import { findMiraProfile, MIRA_INTRO } from '../lib/home-profile.mjs';
 import { languages, languageCopy, siteUi } from '../lib/translations';
 import LanguageMenu from './LanguageMenu';
 import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
@@ -26,7 +25,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const titleValue = data?.settings.title?.trim() || '';
   const subtitleValue = data?.settings.subtitle?.trim() || '';
   const customTitle = language === 'ur' && /[\u0600-\u06ff]/.test(titleValue) && titleValue !== publicCopy.title;
-  const titleText = customTitle ? titleValue : isHome ? homepage.headline : publicCopy.title;
+  const titleText = customTitle ? titleValue : publicCopy.title;
   const subtitleText = language === 'ur' && /[\u0600-\u06ff]/.test(subtitleValue) && !/اشتہار/.test(subtitleValue) ? subtitleValue : publicCopy.subtitle;
   const currentBlogPost = blogMode === 'article' ? findBlogPost(blogSlug) : undefined;
   const languagePath = (lang:string) => {
@@ -35,7 +34,6 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     return translated ? '/blog/'+translated.slug+'/' : blogPath(lang);
   };
   const visibleProfiles = data?.profiles.filter(profile => profile.visible) ?? [];
-  const miraProfile = isHome ? findMiraProfile(visibleProfiles) as Profile | undefined : undefined;
   const cards = visibleProfiles;
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = direction; }, [language, direction]);
   useEffect(() => {
@@ -81,16 +79,15 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         </a>
         {!isHome && <LanguageMenu language={language} pathFor={languagePath}/>}
       </div>
-      <div className={isHome ? "hero-intro chat-home-intro" : "hero-intro"}>
-        <div className="site-title">{blogMode === 'article' || blogMode === 'listing' ? <p className="site-heading">{titleText}</p> : <h1>{titleText}</h1>}</div>
-        <p className="hero-subtitle">{isHome ? homepage.intro : subtitleText}</p>
-        {miraProfile && <p className="chat-home-persona">{MIRA_INTRO}</p>}
-        {!isHome && <span className="hero-tagline"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m4.5 10 3.2 3.2 7.6-7.6" strokeLinecap="round" strokeLinejoin="round"/></svg>{publicCopy.tagline}</span>}
-      </div>
+      {!isHome && <div className="hero-intro">
+        <div className="site-title"><p className="site-heading">{titleText}</p></div>
+        <p className="hero-subtitle">{subtitleText}</p>
+        <span className="hero-tagline"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m4.5 10 3.2 3.2 7.6-7.6" strokeLinecap="round" strokeLinejoin="round"/></svg>{publicCopy.tagline}</span>
+      </div>}
     </header>
     {error && <p className="status error" role="status">{ui.error}</p>}
     {!data && !error && <p className="gallery-message">{ui.loading}</p>}
-    {isHome ? <main>{data && <PublicProfiles cards={cards} language={language} eager whatsappOnly showReport={false} />}</main> : <>
+    {isHome ? <main>{data && <PublicProfiles cards={cards} language={language} eager whatsappOnly showHeading={false} showReport={false} />}</main> : <>
       {data && <PublicProfiles cards={cards} language={language} />}
       <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
       <section className="reader-note" aria-labelledby="reader-note-title">
