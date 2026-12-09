@@ -102,6 +102,19 @@ app.post('/api/visitor',origin,(req,res)=>{
  if(acquisition||entryId)recordSource(db,id,day,acquisition,now,entryId);
  res.json({ok:true});
 });
+app.get('/api/profile-contact/:id', (req, res) => {
+  const profile = get(req.params.id);
+  if (profile?._id !== req.params.id || profile.visible === false || !profile.link) return res.sendStatus(404);
+  let target;
+  try { target = profileDestination(profile.link); } catch { return res.sendStatus(404); }
+  if (!target) return res.sendStatus(404);
+  const purpose = [req.get('purpose'), req.get('sec-purpose')].join(' ');
+  if (req.method === 'GET' && !/prefetch|prerender/i.test(purpose)) {
+    db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,1) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+1')
+      .run(profile._id, dayKey());
+  }
+  res.set('X-Robots-Tag', 'noindex, nofollow').redirect(302, target);
+});
 app.post('/api/profile-click',origin,(req,res)=>{const p=get(String(req.body.profileId));if(!p||p.visible!==true||!p.link)return res.status(400).json({error:'Profil bulunamadı.'});db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,1) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+1').run(p._id,dayKey());res.json({ok:true})});
 app.post('/api/casper/login',origin,async(req,res)=>{const ip=req.ip,now=Date.now();let a=db.prepare('SELECT * FROM attempts WHERE ip=?').get(ip);if(!a||a.expires<now){db.prepare('INSERT INTO attempts(ip,count,expires) VALUES(?,1,?) ON CONFLICT(ip) DO UPDATE SET count=1,expires=excluded.expires').run(ip,now+600000)}else{if(a.count>=8)return res.status(429).json({error:'10 dakika sonra tekrar deneyin.'});db.prepare('UPDATE attempts SET count=count+1 WHERE ip=?').run(ip)}
 try{const {username,password,botToken,botAnswer,website}=req.body;if(typeof password!=='string'||password.length>128||typeof username!=='string'||username.length>64||website)throw Error();if(typeof botToken!=='string'||botToken.length>1000)throw Error();const [payload,sig]=botToken.split('.');if(!sig||!safeEqual(sign(payload),sig))throw Error();const c=JSON.parse(Buffer.from(payload,'base64url').toString());if(c.expires<now||c.expires>now+300000||String(c.a+c.b)!==String(botAnswer))throw Error();const cfg=get('auth');if(!cfg)return res.status(503).json({error:'Yönetici hesabı henüz kurulmadı.'});const derived=await promisify(scrypt)(password,cfg.salt,64);if(username!==cfg.username||!safeEqual(derived.toString('hex'),cfg.hash))throw Error();const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?)').run(hash(token),now+2592000000);res.cookie('cas_admin',token,{httpOnly:true,secure:publicOrigin?.startsWith('https:')||false,sameSite:'lax',path:'/',maxAge:2592000000});res.json({ok:true})}catch{res.status(401).json({error:'Giriş bilgileri veya doğrulama hatalı.'})}});

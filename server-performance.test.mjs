@@ -72,7 +72,18 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.match(homepage,/Message on WhatsApp/);
  assert.doesNotMatch(homepage,/class="chat-profile-action[^"]*"[^>]*href="https:\/\/example\.com\//);
  assert.equal((homepage.match(/class="chat-profile-card"/g)||[]).length,3);
- for(const phone of ['12025550101','12025550102'])assert(homepage.includes('href="https://wa.me/'+phone+'"'));
+ for(const [i,phone] of ['12025550101','12025550102'].entries()){
+   const id='whatsapp-test-'+i, path='/api/profile-contact/'+id;
+   assert(homepage.includes('href="'+path+'"'));
+   await fetch(base+path,{method:'HEAD',redirect:'manual'});
+   await fetch(base+path,{headers:{'sec-purpose':'prefetch'},redirect:'manual'});
+   const open=await fetch(base+path,{redirect:'manual'});
+   assert.equal(open.status,302);
+   assert.equal(open.headers.get('location'),'https://wa.me/'+phone);
+   assert.equal(db.prepare('SELECT total FROM clicks WHERE profile_id=?').get(id).total,1);
+   const stats=await (await post('/api/casper/manage',{action:'clickStats'},cookie)).json();
+   assert.equal(stats.today[id],1);
+ }
  assert.doesNotMatch(homepage,/chat-profile-report|offline-label/);
  assert.match(homepage,/href="\/legal\/terms\.html"/);
  assert.doesNotMatch(homepage,/href="[^"]*\/(?:blog|bolge|video-chat)\//);

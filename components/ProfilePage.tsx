@@ -10,12 +10,6 @@ type ProfileView = {
 
 type CityRef = { slug: string; name: string; country: string } | null;
 
-function track(profileId: string) {
-  const payload = JSON.stringify({ profileId });
-  try { if (navigator.sendBeacon('/api/profile-click', new Blob([payload], { type: 'application/json' }))) return; } catch { /* yedek istek */ }
-  void fetch('/api/profile-click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
-}
-
 export default function ProfilePage({ profile, city, lang, settings }: { profile: ProfileView; city: CityRef; lang: LanguageId; settings?: {backgroundColor:string;textColor:string;frameColor:string} }) {
   const language: LanguageId = 'ur';
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
@@ -63,7 +57,7 @@ export default function ProfilePage({ profile, city, lang, settings }: { profile
           </div>
           {bio && <section className="pf-about"><h2>{labels.about}</h2><p className="pf-desc">{bio}</p></section>}
           {profile.link && (
-            <a className={`pf-cta${isWhatsApp ? '' : ' pf-cta-link'}`} href={profile.link} target="_blank" rel="noopener noreferrer" onClick={() => track(profile._id)}>
+            <a className={`pf-cta${isWhatsApp ? '' : ' pf-cta-link'}`} href={`/api/profile-contact/${encodeURIComponent(profile._id)}`} target="_blank" rel="noopener noreferrer">
               {isWhatsApp && <WhatsAppIcon />}
               <span>{cta}</span>
             </a>

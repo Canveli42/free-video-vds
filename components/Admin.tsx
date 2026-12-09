@@ -78,6 +78,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
   const [error, setError] = useState('');
   const [metricsError, setMetricsError] = useState('');
   const [metrics, setMetrics] = useState<VisitorMetrics | null>(null);
+  const [clickError, setClickError] = useState(false);
   const [clickStats, setClickStats] = useState<ProfileClickStats | null>(null);
   const [locks, setLocks] = useState<Record<string, boolean>>({});
   const [curPass, setCurPass] = useState('');
@@ -109,8 +110,8 @@ export default function Admin({ initial }: { initial: GalleryData }) {
       loading = true;
       try {
         const next = await manage({ action: 'clickStats' });
-        if (mounted) setClickStats(next as ProfileClickStats);
-      } catch { /* Keep the latest profile click totals visible if a refresh fails. */ }
+        if (mounted) { setClickStats(next as ProfileClickStats); setClickError(false); }
+      } catch { if (mounted) setClickError(true); }
       finally { loading = false; }
     };
     void refreshClicks();
@@ -170,6 +171,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
           <h2 id="profiles-title">Profil kartları ({profiles.length})</h2>
 
         </div>
+        {clickError && <p className="status error" role="status">Tıklama sayıları güncellenemedi. Son alınan değerler gösteriliyor.</p>}
         <div className="profile-switcher" role="group" aria-label="Düzenlenecek profili seç">
           {profiles.map((profile, index) => ({ profile, index })).sort((a, b) => (locks[a.profile._id] ? 1 : 0) - (locks[b.profile._id] ? 1 : 0)).map(({ profile, index }) => <button
             key={profile._id}
