@@ -293,7 +293,7 @@
   color: #475569;
 }
 @media (max-width: 520px) {
-  .chat-landing .chat-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chat-landing .chat-profile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .profile-tab-lock{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;border:1px solid #3a3f4b;font-size:11px;line-height:1.7;color:#9aa1b0;cursor:pointer}
 .profile-tab-lock.on{border-color:#7a4b4b;background:#2a1d1d;color:#e8b4b4}
