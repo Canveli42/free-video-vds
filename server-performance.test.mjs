@@ -37,7 +37,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
    assert.equal(homepage.status,200);
    const html=await homepage.text();
    assert.match(html,/<html lang="en" dir="ltr"/);
-   assert.match(html,/Chat on WhatsApp/);
+   assert.doesNotMatch(html,/<h1[^>]*>Chat on WhatsApp|class="hero-subtitle"|<h2[^>]*>Chat profiles/i);
    assert.match(html,/<script id="meta-pixel-head">[\s\S]*?<\/script><\/head>/);
    assert.match(html,/chat-profile-grid/);
    assert.doesNotMatch(html,/hreflang=|public-language-menu/);
@@ -65,7 +65,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.match(homepage,/alt="Narin"/);
  assert.match(homepage,/alt="Mira"/);
  assert.match(homepage, /<h3 dir="auto">Mira<\/h3>/);
- assert.match(homepage,/Hi, I(?:&#x27;|')m Mira\. WhatsApp is easier for me — no sign-up, no app, no fee\./);
+ assert.doesNotMatch(homepage,/Hi, I(?:&#x27;|')m Mira\. WhatsApp is easier for me — no sign-up, no app, no fee\./);
  assert.match(homepage,/<meta property="og:image" content="[^"]*\/images\/test-mira\.webp">/);
  assert.match(homepage,/<meta property="og:image:alt" content="Mira">/);
  assert.doesNotMatch(homepage,/id="meta-pixel-head"/);

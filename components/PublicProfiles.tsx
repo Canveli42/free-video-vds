@@ -20,12 +20,12 @@ export function WhatsAppIcon() {
 
 const whatsappHosts = new Set(['wa.me', 'www.wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com', 'web.whatsapp.com']);
 
-export default function PublicProfiles({ cards, language, eager = false, showReport = true, whatsappOnly = false }: {
-  cards: PublicCard[]; language: PublicLanguage; eager?: boolean; showReport?: boolean; whatsappOnly?: boolean;
+export default function PublicProfiles({ cards, language, eager = false, showReport = true, showHeading = true, whatsappOnly = false }: {
+  cards: PublicCard[]; language: PublicLanguage; eager?: boolean; showReport?: boolean; showHeading?: boolean; whatsappOnly?: boolean;
 }) {
   const copy = supportCopy[language];
-  return <section className="chat-profiles" aria-labelledby="chat-profiles-title">
-    <h2 id="chat-profiles-title">{copy.profiles}</h2>
+  return <section className="chat-profiles" aria-label={copy.profiles}>
+    {showHeading && <h2>{copy.profiles}</h2>}
     {cards.length === 0 && <p className="chat-profile-empty">{siteUi[language].empty}</p>}
     <div className="chat-profile-grid">
       {cards.map((profile, index) => {
