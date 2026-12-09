@@ -46,8 +46,6 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
           </div>
           <div className="chat-profile-details">
             <h3 dir="auto">{profile.title}</h3>
-            {href ? <a className="chat-profile-cover" href={`/api/profile-contact/${encodeURIComponent(profile._id)}`} target="_blank" rel="noopener noreferrer" aria-label={`${profile.title} — ${action}`}></a> : null}
-            <span className={`chat-profile-badge${href ? '' : ' is-off'}`}>{href && whatsapp && <WhatsAppIcon />}<span>{href ? (whatsapp ? 'WhatsApp' : action) : copy.noContact}</span></span>
             {showReport && <a className="chat-profile-report" href={report} aria-label={`${profile.title} — ${copy.report}`}>{copy.report}</a>}
           </div>
         </article>;
