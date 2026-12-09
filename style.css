@@ -299,3 +299,9 @@
 .profile-tab-lock{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;border:1px solid #3a3f4b;font-size:11px;line-height:1.7;color:#9aa1b0;cursor:pointer}
 .profile-tab-lock.on{border-color:#7a4b4b;background:#2a1d1d;color:#e8b4b4}
 .profile-tab.is-off{opacity:.55}
+.profile-tab-lock{border-color:#2f5a3a;background:#16241b;color:#9fd8b4}
+.profile-tab-lock.on{border-color:#7a4b4b;background:#2a1d1d;color:#e8b4b4}
+.profile-tab.is-open{background:#13241a;border-color:#2f5a3a}
+.profile-tab.is-off{background:#2a1a1a;border-color:#8a4a4a;opacity:1}
+.profile-tab-lock{border-color:#3d7a4e;background:#1b3524;color:#a9e6bf;font-weight:600}
+.profile-tab-lock.on{border-color:#9c4a4a;background:#3a1f1f;color:#f0b3b3}
