@@ -85,6 +85,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
   const [newPass, setNewPass] = useState('');
   const [events, setEvents] = useState<{ id: number; kind: string; detail: string | null; created_at: number; name: string | null }[]>([]);
   const [reportOpen, setReportOpen] = useState(false);
+  const [lastRun, setLastRun] = useState<string | null>(null);
   const activeProfile = profiles.find(profile => profile._id === activeProfileId);
 
   useEffect(() => {
@@ -128,7 +129,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
   useEffect(() => {
     if (!reportOpen) return;
     let mounted = true;
-    const load = () => manage({ action: 'events' }).then((d: any) => { if (mounted) setEvents(d.events || []); }).catch(() => {});
+    const load = () => manage({ action: 'events' }).then((d: any) => { if (mounted) { setEvents(d.events || []); setLastRun(d.last || null); } }).catch(() => {});
     load();
     const timer = window.setInterval(load, 60000);
     return () => { mounted = false; window.clearInterval(timer); };
@@ -163,7 +164,7 @@ export default function Admin({ initial }: { initial: GalleryData }) {
 
       <details className="source-report panel" onToggle={e => setReportOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary><span>Son 7 günün raporu</span><small>Yeni ilan, ilan kalktı, numara ve foto değişimi</small></summary>
-        <div className="report-tools"><span className="hint">{events.length} kayıt · 7 günden eskiler otomatik silinir</span><button className="text-button hint" type="button" onClick={async () => { await manage({ action: 'clearEvents' }); setEvents([]); }}>Raporu temizle</button></div>
+        <div className="report-tools"><span className="hint">{lastRun ? 'Son sync: ' + new Date(Number(lastRun.split(':')[0])).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' + (Number(lastRun.split(':')[1]) > 0 ? Number(lastRun.split(':')[1]) + ' ilan' : 'liste alınamadı') + ' · ' : 'Henüz çalışmadı · '}{events.length} kayıt · 7 günden eskiler otomatik silinir</span><button className="text-button hint" type="button" onClick={async () => { await manage({ action: 'clearEvents' }); setEvents([]); }}>Raporu temizle</button></div>
         {!events.length ? <p className="hint">Henüz kayıt yok. İlk sync çalışmasından sonra burada görünür.</p> : <ul className="report-list">{events.map(e => <li key={e.id} className={'report-item is-' + e.kind}><time dateTime={new Date(e.created_at).toISOString()}>{new Date(e.created_at).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time><span className="report-kind">{({ new: 'Yeni ilan', back: 'İlan geri geldi', hidden: 'İlan kalktı', phone: 'Numara değişti', name: 'İsim değişti', swap: 'Fotoğraf değişti' } as Record<string, string>)[e.kind] || e.kind}</span><span className="report-name">{e.name || 'Bilinmeyen'}</span>{e.detail && <span className="report-detail" dir="ltr">{e.detail}</span>}</li>)}</ul>}
       </details>
       <section className="profile-manager" aria-labelledby="profiles-title">

@@ -87,10 +87,12 @@ for(let attempt=1;attempt<=3&&!listing.length;attempt++){
 console.log('liste:',listing.length);
 if(!listing.length){
   fails++;setCfg('listing_fails',String(fails));
+  setCfg('last_run',Date.now()+':0');
   console.log('liste alınamadı, üst üste',fails,'durum korunuyor');
   if(fails===3)await notify('UYARI: escortnews listesi 3 kez üst üste çekilemedi. Sync takıldı. Sunucuda: systemctl restart free-video-sync.service');
   await close();process.exit(0)
 }
+setCfg('last_run',Date.now()+':'+listing.length);
 if(fails){setCfg('listing_fails','0');if(fails>=3)await notify('Sync düzeldi, liste yeniden çekiliyor.')}
 
 const now=Date.now(),seen=new Set();
