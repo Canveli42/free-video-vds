@@ -44,8 +44,7 @@ export function publicProfile(p){
 export function publicGallery({ usePanelTitles = false } = {}) {
  const {settings,profiles}=gallery();
  const sums=new Map(db.prepare("SELECT profile_id,SUM(total) n FROM clicks WHERE day=? GROUP BY profile_id").all(dayKey()).map(r=>[r.profile_id,r.n]));
- const band=p=>Math.floor((sums.get(p._id)||0)/10);
- const live=profiles.filter(p=>p.visible!==false).sort((a,b)=>band(a)-band(b)||(a.order||0)-(b.order||0));
+ const live=profiles.filter(p=>p.visible!==false).sort((a,b)=>(sums.get(a._id)||0)-(sums.get(b._id)||0)||(a.order||0)-(b.order||0));
  return {
   settings,
   profiles:live.map(p=>{
