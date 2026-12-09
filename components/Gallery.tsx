@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { imgAttrs } from '../wix/media';
-import { shuffledForSlot, SHUFFLE_INTERVAL } from '../lib/shuffle';
+import { SHUFFLE_INTERVAL } from '../lib/shuffle';
 import { findMiraProfile, MIRA_INTRO } from '../lib/home-profile.mjs';
 import { languages, languageCopy, siteUi } from '../lib/translations';
 import LanguageMenu from './LanguageMenu';
@@ -36,15 +36,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   };
   const visibleProfiles = data?.profiles.filter(profile => profile.visible) ?? [];
   const miraProfile = isHome ? findMiraProfile(visibleProfiles) as Profile | undefined : undefined;
-  const remaining = visibleProfiles.filter(profile => profile._id !== miraProfile?._id);
-  const orderedProfiles = [...remaining].sort((a, b) => a.order - b.order || a._id.localeCompare(b._id));
-  const withPhotos = orderedProfiles.filter(profile => !!profile.photo);
-  const withoutPhotos = orderedProfiles.filter(profile => !profile.photo);
-  const shuffled = slot === null ? remaining : [
-    ...shuffledForSlot(withPhotos, slot, profile => profile._id),
-    ...shuffledForSlot(withoutPhotos, slot, profile => profile._id),
-  ];
-  const cards = miraProfile ? [miraProfile, ...shuffled] : shuffled;
+  const cards = visibleProfiles;
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = direction; }, [language, direction]);
   useEffect(() => {
     let active = true, loading = false, boundaryTimer = 0;

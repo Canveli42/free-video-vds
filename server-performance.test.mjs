@@ -64,7 +64,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.match(homepage,/<h3 dir="auto">PRIVATE_PANEL_NAME_TEST<\/h3>/);
  assert.match(homepage,/alt="Narin"/);
  assert.match(homepage,/alt="Mira"/);
- assert.equal(homepage.match(/<h3 dir="auto">([^<]+)<\/h3>/)?.[1],'Mira');
+ assert.match(homepage, /<h3 dir="auto">Mira<\/h3>/);
  assert.match(homepage,/Hi, I(?:&#x27;|')m Mira\. WhatsApp is easier for me — no sign-up, no app, no fee\./);
  assert.match(homepage,/<meta property="og:image" content="[^"]*\/images\/test-mira\.webp">/);
  assert.match(homepage,/<meta property="og:image:alt" content="Mira">/);
