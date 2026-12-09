@@ -55,6 +55,15 @@ export function publicGallery({ usePanelTitles = false } = {}) {
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 export const put=(id,kind,value)=>{const result=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));if(kind==='profile')publicAlias(id);return result};
 if(!get('settings')){const seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url)));put('settings','settings',seed.settings);for(const p of seed.profiles)put(p._id,'profile',p)}
+// Update the legacy branding in existing installations and new seed imports.
+const siteSettings = get('settings');
+const legacyBrandFields = ['title', 'subtitle', 'pageTitle'].filter(field =>
+  typeof siteSettings[field] === 'string' && /\bhot\b/i.test(siteSettings[field])
+);
+if (legacyBrandFields.length) {
+  for (const field of legacyBrandFields) siteSettings[field] = 'Free Video Chat';
+  put('settings', 'settings', siteSettings);
+}
 if(!get('desc-templates'))put('desc-templates','config',descTemplates);
 export function gallery(){return {settings:get('settings'),profiles:db.prepare("SELECT data FROM records WHERE kind='profile'").all().map(r=>JSON.parse(r.data)).sort((a,b)=>a.order-b.order)}}
 export function dayKey(ms=Date.now()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms))}
