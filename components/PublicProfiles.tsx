@@ -30,12 +30,10 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
     if (!whatsappOnly || !grid.current || !('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (entry.intersectionRatio < 0.5) continue;
-        entry.target.classList.add('is-in-view');
-        observer.unobserve(entry.target);
+        entry.target.classList.toggle('is-in-view', entry.intersectionRatio >= 0.5);
       }
     }, { threshold: 0.5 });
-    grid.current.querySelectorAll('.chat-profile-badge:not(.is-off):not(.is-in-view)')
+    grid.current.querySelectorAll('.chat-profile-badge:not(.is-off)')
       .forEach(badge => observer.observe(badge));
     return () => observer.disconnect();
   }, [cards, whatsappOnly]);
