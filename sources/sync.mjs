@@ -26,7 +26,7 @@ const setCfg=(k,v)=>db.prepare('INSERT INTO source_config(key,value) VALUES(?,?)
 const CITY=cfg('city_url')||'https://escortnews.eu/tr/escorts/Cyprus/Kyrenia.html';
 const BAND=Number(cfg('band')||20);
 const MAXSWAP=Number(cfg('max_swap')||10);
-const MISSING=Number(cfg('missing_days')||3)*86400000;
+const REMOVE_AFTER_MS = 24 * 60 * 60 * 1000;
 import {notify} from './notify.mjs';
 const REGION=cfg('region')||'karachi';
 
@@ -34,11 +34,21 @@ const putRec=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONF
 const getRec=id=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 const saveRec=p=>putRec.run(p._id,'profile',JSON.stringify(p));
 const EVENT_KEEP=7*86400000;
-const pending=[];
-const KIND_TR={new:'yeni ilan',back:'ilan geri geldi',hidden:'ilan kalktı',phone:'numara değişti',name:'isim değişti',swap:'fotoğraf değişti'};
+db.exec(`CREATE TABLE IF NOT EXISTS source_notification_queue(
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, detail TEXT
+)`);
 const logEvent=(id,kind,name,detail)=>{
-  db.prepare('INSERT INTO source_changes(escort_id,kind,detail,created_at) VALUES(?,?,?,?)').run(id,kind,detail||null,Date.now());
-  pending.push((name||id)+' — '+(KIND_TR[kind]||kind)+(detail?' ('+detail+')':''));
+  db.exec('SAVEPOINT source_event');
+  try {
+    const event = db.prepare('INSERT INTO source_changes(escort_id,kind,detail,created_at) VALUES(?,?,?,?)')
+      .run(id,kind,detail||null,Date.now());
+    db.prepare('INSERT INTO source_notification_queue(id,kind,name,detail) VALUES(?,?,?,?)')
+      .run(event.lastInsertRowid,kind,name||id,detail||null);
+    db.exec('RELEASE source_event');
+  } catch (error) {
+    db.exec('ROLLBACK TO source_event; RELEASE source_event');
+    throw error;
+  }
 };
 
 function borrow(pid){
@@ -58,23 +68,25 @@ function ensureProfile(row){
   const file=borrow(row.escort_id);
   if(!file)return null;
   const rec={_id:'src'+row.escort_id,title:row.name,slug:'e'+row.escort_id,anon:true,label:'Girne',name:row.name,age:row.age||null,
-    photo:'/images/pool/t/'+file,link:linkFor(row.phone),order:Date.now(),visible:true,actionType:'whatsapp',region:REGION};
+    photo:'/images/pool/t/'+file,link:linkFor(row.phone),order:Date.now(),visible:!row.locked,actionType:'whatsapp',region:REGION};
   saveRec(rec);
-  db.prepare('UPDATE source_profiles SET profile_id=? WHERE escort_id=?').run(rec._id,row.escort_id);
+  db.prepare('UPDATE source_profiles SET profile_id=?,photo_id=(SELECT id FROM photo_pool WHERE file=?) WHERE escort_id=?').run(rec._id,file,row.escort_id);
   return rec._id;
 }
 
 function applyDetail(row){
   return detail(row.detail_url).then(d=>{
     if(!d)return;
-    const phone=(d.whatsapp||d.phone||'').replace(/\D/g,'')||null;
+    const phone=(d.whatsapp||d.phone||'').replace(/\D/g,'')||row.phone||null;
+    const name=d.name||row.name;
+    if (name===row.name && phone===row.phone && (d.changed||null)===row.content_hash && !d.age) return;
     if(row.name&&d.name&&row.name!==d.name)logEvent(row.escort_id,'name',row.name,row.name+' -> '+d.name);
-    if((row.phone||'')!==(phone||''))logEvent(row.escort_id,'phone',row.name,(row.phone||'yok')+' -> '+(phone||'yok'));
-    db.prepare('UPDATE source_profiles SET name=?,phone=?,content_hash=? WHERE escort_id=?')
+    if(row.phone && row.phone!==phone)logEvent(row.escort_id,'phone',row.name,(row.phone||'yok')+' -> '+(phone||'yok'));
+    if (name!==row.name || phone!==row.phone || (d.changed||null)!==row.content_hash) db.prepare('UPDATE source_profiles SET name=?,phone=?,content_hash=? WHERE escort_id=?')
       .run(d.name||row.name,phone,d.changed||null,row.escort_id);
     row.name=d.name||row.name;row.phone=phone;
     const id=row.profile_id;
-    if(id){const p=getRec(id);if(p){p.title=row.name;p.name=row.name;p.age=d.age||p.age;p.link=linkFor(phone);saveRec(p)}}
+    if(id){const p=getRec(id);if(p){const original=JSON.stringify(p);p.title=row.name;p.name=row.name;p.age=d.age||p.age;p.link=phone?linkFor(phone):'';if(JSON.stringify(p)!==original)saveRec(p)}}
   });
 }
 
@@ -109,11 +121,12 @@ for(const card of listing){
     continue;
   }
   if(row.missing_since)logEvent(card.escortId,'back',row.name,null);
-  db.prepare('UPDATE source_profiles SET last_seen=?,missing_since=NULL,detail_url=? WHERE escort_id=?').run(now,card.detailUrl,card.escortId);
+  db.prepare('UPDATE source_profiles SET last_seen=?,missing_since=NULL,auto_hidden=0,detail_url=? WHERE escort_id=?').run(now,card.detailUrl,card.escortId);
   if(row.thumb_hash!==card.thumbHash){
     db.prepare('UPDATE source_profiles SET thumb_hash=? WHERE escort_id=?').run(card.thumbHash,card.escortId);
-    if(!row.locked)await applyDetail(row);
   }
+  // A listing can change its phone or name without changing its thumbnail.
+  if(!row.locked)await applyDetail(row);
   ensureProfile(row);
 }
 
@@ -121,13 +134,21 @@ for(const row of db.prepare('SELECT * FROM source_profiles').all()){
   if(seen.has(row.escort_id)||row.missing_since)continue;
   db.prepare('UPDATE source_profiles SET missing_since=? WHERE escort_id=?').run(now,row.escort_id);
 }
-for(const row of db.prepare('SELECT * FROM source_profiles WHERE missing_since IS NOT NULL AND auto_hidden=0 AND locked=0 AND missing_since<?').all(now-MISSING)){
-  db.prepare('UPDATE source_profiles SET auto_hidden=1 WHERE escort_id=?').run(row.escort_id);
-  giveBack(row.photo_id);
-  db.prepare('UPDATE source_profiles SET photo_id=NULL WHERE escort_id=?').run(row.escort_id);
-  const p=row.profile_id&&getRec(row.profile_id);
-  if(p){p.visible=false;saveRec(p)}
-  logEvent(row.escort_id,'hidden',row.name,null);
+// Keep source history for the seven-day report and for recognizing a returning listing.
+const expired = db.prepare(`SELECT escort_id,profile_id,name FROM source_profiles
+  WHERE missing_since <= ? AND (profile_id IS NOT NULL OR auto_hidden=0)`).all(now - REMOVE_AFTER_MS);
+for (const row of expired) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (row.profile_id) db.prepare("DELETE FROM records WHERE id=? AND kind='profile'").run(row.profile_id);
+    db.prepare('UPDATE photo_pool SET in_use=0,profile_id=NULL WHERE profile_id=?').run(row.escort_id);
+    db.prepare('UPDATE source_profiles SET auto_hidden=1,profile_id=NULL,photo_id=NULL WHERE escort_id=?').run(row.escort_id);
+    logEvent(row.escort_id, 'hidden', row.name, null);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 }
 
 const live=db.prepare("SELECT p.*,COALESCE((SELECT SUM(total) FROM clicks WHERE profile_id=p.profile_id),0) clicks FROM source_profiles p WHERE p.auto_hidden=0 AND p.profile_id IS NOT NULL").all();
@@ -158,10 +179,20 @@ all.forEach((x,i)=>{x.p.order=i+1;saveRec(x.p)});
 const half=Math.ceil(all.length/2);
 for(const x of all.slice(0,half))db.prepare('UPDATE source_profiles SET last_shown_at=? WHERE profile_id=?').run(now,x.id);
 db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-EVENT_KEEP);
-if(pending.length){
-  const lines=pending.slice(0,20).join('\n');
-  const more=pending.length>20?'\n… +'+(pending.length-20)+' tane daha':'';
-  await notify('Sync raporu · '+pending.length+' değişiklik\n'+lines+more);
+const queued = db.prepare('SELECT id,kind,name,detail FROM source_notification_queue ORDER BY id').all();
+if (queued.length) {
+  const headings = {new:'Eklenenler',hidden:'Silinenler',phone:'Numarası değişenler',name:'İsmi değişenler',back:'Geri gelenler',swap:'Fotoğrafı değişenler'};
+  const sections = [];
+  for (const [kind, heading] of Object.entries(headings)) {
+    const events = queued.filter(event => event.kind === kind);
+    if (!events.length) continue;
+    const lines = events.map((event, index) => (index + 1) + '. ' + event.name + (event.detail ? ' · ' + event.detail : ''));
+    sections.push([heading, ...lines].join('\n'));
+  }
+  const summary = 'Profil raporu · ' + queued.length + ' değişiklik';
+  if (await notify([summary, ...sections].join('\n\n'))) {
+    db.prepare('DELETE FROM source_notification_queue WHERE id<=?').run(queued.at(-1).id);
+  }
 }
 
 const free=db.prepare('SELECT COUNT(*) n FROM photo_pool WHERE in_use=0').get().n;
