@@ -360,3 +360,26 @@
     }
   }
 }
+
+.chat-profile-online {
+  position: absolute;
+  top: clamp(4px, 1vw, 9px);
+  left: clamp(4px, 1vw, 9px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgb(12 28 20 / 88%);
+  color: #fff;
+  font: 600 clamp(10px, 1.6vw, 12px)/1.2 system-ui, sans-serif;
+  pointer-events: none;
+}
+.chat-profile-online::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #73ed9b;
+}
