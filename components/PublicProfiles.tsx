@@ -56,6 +56,7 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
             loading={eager && index < 3 ? 'eager' : 'lazy'}
             fetchPriority={eager && index === 0 ? 'high' : undefined}
             alt={profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
+            {whatsappOnly && profile.photo && href && <span className="chat-profile-online" dir="ltr">Online</span>}
             {href ? <a className="chat-profile-cover" href={`/api/profile-contact/${encodeURIComponent(profile._id)}`} target="_blank" rel="noopener noreferrer" aria-label={`${profile.title} — ${action}`}></a> : null}
             <span className={`chat-profile-badge${href ? '' : ' is-off'}`}>{href && whatsapp && <WhatsAppIcon />}<span>{href ? (whatsapp ? 'WhatsApp' : action) : copy.noContact}</span></span>
           </div>
