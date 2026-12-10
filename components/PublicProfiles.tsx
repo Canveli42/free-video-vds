@@ -28,14 +28,57 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!whatsappOnly || !grid.current || !('IntersectionObserver' in window)) return;
+    const badges = Array.from(grid.current.querySelectorAll<HTMLElement>('.chat-profile-badge:not(.is-off)'));
+    const visible = new Set<Element>();
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let cursor = 0;
+    let timer = 0;
+    let current: HTMLElement | undefined;
+
+    function advance() {
+      timer = 0;
+      current?.classList.remove('is-glowing');
+      if (document.hidden || motion.matches || !visible.size) return;
+      while (!visible.has(badges[cursor])) cursor = (cursor + 1) % badges.length;
+      current = badges[cursor];
+      current.classList.add('is-glowing');
+      cursor = (cursor + 1) % badges.length;
+      timer = window.setTimeout(advance, Math.max(1450, 5000 / visible.size));
+    }
+    function refresh() {
+      if (document.hidden || motion.matches || !visible.size) {
+        window.clearTimeout(timer);
+        timer = 0;
+        current?.classList.remove('is-glowing');
+      } else if (!timer) {
+        advance();
+      }
+    }
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        entry.target.classList.toggle('is-in-view', entry.intersectionRatio >= 0.5);
+        if (entry.intersectionRatio >= 0.5) visible.add(entry.target);
+        else visible.delete(entry.target);
       }
+      refresh();
     }, { threshold: 0.5 });
-    grid.current.querySelectorAll('.chat-profile-badge:not(.is-off)')
-      .forEach(badge => observer.observe(badge));
-    return () => observer.disconnect();
+    const container = grid.current;
+    const finish = (event: AnimationEvent) => {
+      if (event.animationName === 'whatsapp-glow' && event.target instanceof HTMLElement) {
+        event.target.classList.remove('is-glowing');
+      }
+    };
+    badges.forEach(badge => observer.observe(badge));
+    container.addEventListener('animationend', finish);
+    document.addEventListener('visibilitychange', refresh);
+    motion.addEventListener('change', refresh);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      current?.classList.remove('is-glowing');
+      container.removeEventListener('animationend', finish);
+      document.removeEventListener('visibilitychange', refresh);
+      motion.removeEventListener('change', refresh);
+    };
   }, [cards, whatsappOnly]);
   return <section className="chat-profiles" aria-label={copy.profiles}>
     {showHeading && <h2>{copy.profiles}</h2>}
