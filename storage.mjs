@@ -38,19 +38,22 @@ export function publicAlias(id){
  }
  return row.alias;
 }
+function profileWithTitle(p, title){
+ return {_id:p._id,title,slug:p.slug,photo:p.photo,link:p.link,order:p.order,visible:p.visible,actionType:p.actionType,bio:{ur:PUBLIC_BIO}};
+}
 export function publicProfile(p){
- return {_id:p._id,title:publicAlias(p._id),slug:p.slug,photo:p.photo,link:p.link,order:p.order,visible:p.visible,actionType:p.actionType,bio:{ur:PUBLIC_BIO}};
+ return profileWithTitle(p, publicAlias(p._id));
 }
 export function publicGallery({ usePanelTitles = false } = {}) {
  const {settings,profiles}=gallery();
- const sums=new Map(db.prepare("SELECT profile_id,SUM(total) n FROM clicks WHERE day=? GROUP BY profile_id").all(dayKey()).map(r=>[r.profile_id,r.n]));
+ const sums=new Map(db.prepare("SELECT profile_id,total FROM clicks WHERE day=?").all(dayKey()).map(r=>[r.profile_id,r.total]));
  const live=profiles.filter(p=>p.visible!==false).sort((a,b)=>(sums.get(a._id)||0)-(sums.get(b._id)||0)||(a.order||0)-(b.order||0));
  return {
   settings,
   profiles:live.map(p=>{
-   const profile=publicProfile(p);
-   if(usePanelTitles)profile.title=typeof p.title==='string'&&p.title.trim()?p.title:'Profile';
-   return profile;
+   if (!usePanelTitles) return publicProfile(p);
+   const title = typeof p.title === 'string' && p.title.trim() ? p.title : 'Profile';
+   return profileWithTitle(p, title);
   })
  };
 }
