@@ -346,3 +346,17 @@
     transform: translateX(-50%) scale(0.96);
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-landing .chat-profile-badge.is-in-view {
+    animation: whatsapp-pulse 850ms ease-in-out 2;
+  }
+  .chat-profile-card:nth-child(3n + 2) .chat-profile-badge.is-in-view { animation-delay: 140ms; }
+  .chat-profile-card:nth-child(3n) .chat-profile-badge.is-in-view { animation-delay: 280ms; }
+  @keyframes whatsapp-pulse {
+    45% {
+      transform: translateX(-50%) scale(1.06);
+      box-shadow: 0 0 0 4px #ffffff80, 0 3px 10px #12271d66;
+    }
+  }
+}
