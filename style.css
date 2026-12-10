@@ -349,14 +349,18 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .chat-landing .chat-profile-badge.is-in-view {
-    animation: whatsapp-pulse 850ms ease-in-out 2;
+    animation: whatsapp-glow 5s ease-in-out infinite;
   }
   .chat-profile-card:nth-child(3n + 2) .chat-profile-badge.is-in-view { animation-delay: 140ms; }
   .chat-profile-card:nth-child(3n) .chat-profile-badge.is-in-view { animation-delay: 280ms; }
-  @keyframes whatsapp-pulse {
-    45% {
-      transform: translateX(-50%) scale(1.06);
-      box-shadow: 0 0 0 4px #ffffff80, 0 3px 10px #12271d66;
+  @keyframes whatsapp-glow {
+    0%, 24%, 100% {
+      background-color: #086540;
+      box-shadow: 0 2px 8px #12271d66;
+    }
+    12% {
+      background-color: #08794a;
+      box-shadow: 0 0 0 3px #b5ffd5bb, 0 0 14px 3px #3ce78c99;
     }
   }
 }
