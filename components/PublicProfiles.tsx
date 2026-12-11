@@ -21,6 +21,15 @@ export function WhatsAppIcon() {
 
 const whatsappHosts = new Set(['wa.me', 'www.wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com', 'web.whatsapp.com']);
 
+const CHAT_COUNT_INTERVAL_MS = 5 * 60 * 1000;
+const MIN_CHAT_COUNT = 9;
+const MAX_CHAT_COUNT = 66;
+
+function assignChatCount(counter: HTMLElement) {
+  const value = MIN_CHAT_COUNT + Math.floor(Math.random() * (MAX_CHAT_COUNT - MIN_CHAT_COUNT + 1));
+  counter.textContent = String(value);
+}
+
 export default function PublicProfiles({ cards, language, eager = false, showReport = true, showHeading = true, whatsappOnly = false }: {
   cards: PublicCard[]; language: PublicLanguage; eager?: boolean; showReport?: boolean; showHeading?: boolean; whatsappOnly?: boolean;
 }) {
@@ -28,30 +37,34 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
   const grid = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!whatsappOnly || !grid.current) return;
-    const counters = grid.current.querySelectorAll<HTMLElement>('[data-demo-count]');
-    if (!counters.length) return;
+    if (whatsappOnly) {
+      grid.current?.querySelectorAll<HTMLElement>('[data-demo-count]:empty').forEach(assignChatCount);
+    }
+  }, [cards, whatsappOnly]);
+
+  useEffect(() => {
+    if (!whatsappOnly) return;
+    let nextUpdate = Date.now() + CHAT_COUNT_INTERVAL_MS;
     let timer: number | undefined;
 
-    function changeCounts() {
-      counters.forEach(counter => {
-        counter.textContent = String(1 + Math.floor(Math.random() * 100));
-      });
-    }
-    function syncTimer() {
-      window.clearInterval(timer);
+    function schedule() {
+      window.clearTimeout(timer);
       if (document.hidden) return;
-      changeCounts();
-      timer = window.setInterval(changeCounts, 20000);
+      const now = Date.now();
+      if (now >= nextUpdate) {
+        grid.current?.querySelectorAll<HTMLElement>('[data-demo-count]').forEach(assignChatCount);
+        nextUpdate = now + CHAT_COUNT_INTERVAL_MS;
+      }
+      timer = window.setTimeout(schedule, nextUpdate - now);
     }
 
-    syncTimer();
-    document.addEventListener('visibilitychange', syncTimer);
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', syncTimer);
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
     };
-  }, [cards, whatsappOnly]);
+  }, [whatsappOnly]);
 
   useEffect(() => {
     if (!whatsappOnly || !grid.current || !('IntersectionObserver' in window)) return;
