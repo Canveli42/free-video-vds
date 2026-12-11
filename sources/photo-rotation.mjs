@@ -1,3 +1,5 @@
+import {homeDisplayNames} from '../lib/home-display-names.mjs';
+
 export const PERIOD = 12 * 60 * 60 * 1000;
 const RETRY = 5 * 60 * 1000;
 export const checkpoint = 'last_full_photo_rotation';
@@ -55,7 +57,7 @@ export function rotatePhotos(db, now, available, logSwap) {
       return { next: currentDue };
     }
     const rows = db.prepare(`SELECT r.id, json_extract(r.data,'$.photo') AS photo,
-      json_extract(r.data,'$.title') AS title, coalesce(json_extract(r.data,'$.visible'),1) AS visible,
+      json_extract(r.data,'$.title') AS title, json_extract(r.data,'$.name') AS name, coalesce(json_extract(r.data,'$.visible'),1) AS visible,
       s.escort_id, s.locked, s.auto_hidden
       FROM records r LEFT JOIN source_profiles s ON s.profile_id=r.id WHERE r.kind='profile'`).all();
     const cards = [], reserved = new Set();
@@ -78,6 +80,7 @@ export function rotatePhotos(db, now, available, logSwap) {
       return {next: now + RETRY, changed: 0};
     }
     assignPhotos(db, cards, choices, now, logSwap);
+    homeDisplayNames(db, cards.map(card => ({_id:card.id, title:card.title, name:card.name})), true);
     db.prepare('INSERT OR REPLACE INTO source_config(key,value) VALUES(?,?)').run(checkpoint, String(now));
     db.exec('COMMIT');
     return {next: now + PERIOD, changed: cards.length};

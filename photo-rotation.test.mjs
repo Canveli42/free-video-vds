@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {HOME_NAMES} from './lib/home-display-names.mjs';
 import {rotatePhotos} from './sources/photo-rotation.mjs';
 
 test('all visible cards rotate atomically every twelve hours, including when the pool is full', async () => {
@@ -30,6 +31,18 @@ test('all visible cards rotate atomically every twelve hours, including when the
     const event = (id, name) => logEvent(id, 'swap', name, null);
     const tick = (t, available=()=>true, log=event) => rotatePhotos(db,t,available,log);
     const start = Date.UTC(2026,0,1), interval = 12*60*60*1000;
+    const {publicGallery, get} = await import('./storage.mjs');
+    const names = () => Object.fromEntries(db.prepare('SELECT profile_id,name FROM home_display_names').all().map(r=>[r.profile_id,r.name]));
+    assert.equal(HOME_NAMES.length,new Set(HOME_NAMES).size);
+    assert(HOME_NAMES.length >= 100 && HOME_NAMES.length <= 200);
+    // Match real record IDs (the synthetic test records originally used only a title).
+    db.exec("UPDATE records SET data=json_set(data,'$._id',id) WHERE kind='profile'");
+    const home = () => publicGallery({home:true}).profiles;
+    const first = home().map(p=>p.title);
+    assert(first.every(n=>HOME_NAMES.includes(n)));
+    assert.deepEqual(home().map(p=>p.title),first);
+    assert.equal(get('card1').title,'card1');
+    let previousNames=names();
     let before = photos();
     assert.equal(tick(start,f=>f!=='1.jpg').changed,0);
     assert.deepEqual(photos(),before);
@@ -38,6 +51,12 @@ test('all visible cards rotate atomically every twelve hours, including when the
     for (let i=0; i<8; i++) {
       const t=start+i*interval;
       assert.deepEqual(tick(t),{changed:3,next:t+interval});
+      const currentNames=names();
+      assert.equal(new Set(Object.values(currentNames)).size,3);
+      assert(['card1','card2','card3'].every(id=>currentNames[id]!==previousNames[id]));
+      assert(!('card4' in currentNames));
+      assert.equal(get('card2').title,'card2');
+      previousNames=currentNames;
       const after=photos();
       assert.equal(new Set(after).size,4);
       assert.ok(after.slice(0,3).every((file,index)=>file!==before[index]));
@@ -57,7 +76,7 @@ test('all visible cards rotate atomically every twelve hours, including when the
     counts.run('card1','2026-02-01',1000);
     const mid=round+interval/2;
     const balance=(at,log=event)=>balancePhotos(db,at,()=>true,log);
-    const original=photos();
+    const original=photos(), originalNames=names();
     assert.equal(balance(round),mid);
     counts.run('card2','2026-02-01',2);
     counts.run('card3','2026-02-02',15);
@@ -69,6 +88,7 @@ test('all visible cards rotate atomically every twelve hours, including when the
     assert.equal(balance(mid),round+interval);
     const swapped=[original[2],original[1],original[0],original[3]];
     assert.deepEqual(photos(),swapped);
+    assert.deepEqual(names(),originalNames);
     balance(mid+1);
     assert.deepEqual(photos(),swapped);
     assert.equal(tick(round+interval).changed,3);

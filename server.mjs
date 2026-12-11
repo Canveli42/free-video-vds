@@ -80,7 +80,7 @@ function authorized(req){const token=cookie(req);if(!/^[a-f0-9]{64}$/.test(token
 function auth(req,res,next){if(!authorized(req))return res.status(401).json({error:'Tekrar giriş yapın.'});next()}
 function origin(req,res,next){const expected=publicOrigin||`http://${req.headers.host}`;if(req.get('origin')!==expected)return res.status(403).json({error:'İstek doğrulanamadı.'});next()}
 function challenge(){const a=1+Math.floor(Math.random()*9),b=1+Math.floor(Math.random()*9);const payload=Buffer.from(JSON.stringify({a,b,expires:Date.now()+300000,nonce:randomBytes(12).toString('hex')})).toString('base64url');return {question:`${a} + ${b} = ?`,token:payload+'.'+sign(payload)}}
-app.get('/api/gallery',(req,res)=>res.json(publicGallery({ usePanelTitles:req.query.view==='home' })));
+app.get('/api/gallery',(req,res)=>res.json(publicGallery({ home:req.query.view==='home' })));
 function reportProfile(id) {
   if (typeof id !== 'string' || !id || id.length > 160) return null;
   const profile = get(id);
@@ -274,8 +274,10 @@ app.get(['/','/en/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page
   const canonical=base+canonicalPath;
   const title=(post?.title||(page==='blog'?t.blogTitle+(blogPage>1?' — '+t.page+' '+blogPage:''):supportCopy[language].headline))+' | Free Video Chat Live';
   const description=post?.excerpt||(page==='blog'?t.blogDesc:supportCopy[language].intro);
-  const initial=publicGallery({ usePanelTitles:isHome });
-  const previewProfile=isHome?(findMiraProfile(initial.profiles)||initial.profiles.find(profile=>profile.photo)):undefined;
+  const sourceGallery=gallery();
+  const initial=publicGallery({home:isHome},sourceGallery);
+  const preferredId=isHome ? findMiraProfile(sourceGallery.profiles)?._id : undefined;
+  const previewProfile=isHome ? initial.profiles.find(profile=>profile._id===preferredId) || initial.profiles.find(profile=>profile.photo) : undefined;
   const imagePath=isHome?(previewProfile?.photo||'/favicon-32.png'):post?.image;
   const image=imagePath?new URL(imagePath,base).href:undefined;
   const alternates=page==='blog'&&blogPage===1?[...LANGS.map(lang=>({lang,path:blogPath(lang)})),{lang:'x-default',path:'/blog/en/'}]:post?.translationKey?blogPosts.filter(p=>p.translationKey===post.translationKey).map(p=>({lang:p.language,path:'/blog/'+p.slug+'/'})):undefined;

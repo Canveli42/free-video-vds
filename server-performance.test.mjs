@@ -1,3 +1,4 @@
+import {HOME_NAMES} from './lib/home-display-names.mjs';
 import {test} from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {DatabaseSync} from 'node:sqlite';import {createHash} from 'node:crypto';import sharp from 'sharp';
 test('server serves pages, protects panel metrics and deduplicates identical uploads',{timeout:20000},async()=>{
  const dir=mkdtempSync(tmpdir()+'/site-perf-'),base='http://127.0.0.1:3198';const seedDb=new DatabaseSync(dir+'/site.sqlite');seedDb.exec('CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL)');seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('settings','settings',JSON.stringify({title:'Preview',subtitle:'Preview',pageTitle:'Preview',backgroundColor:'#ffffff',textColor:'#111111',frameColor:'#eeeeee',useClick:true,adImage:'',adImageRatio:1,adLink:''}));seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('private-test-profile','profile',JSON.stringify({_id:'private-test-profile',title:'PRIVATE_PANEL_NAME_TEST',name:'PRIVATE_GENERATED_NAME_TEST',label:'PRIVATE_LABEL_TEST',age:23,slug:'private-test-profile',anon:true,region:'karachi',photo:'',link:'https://example.com/',order:0,visible:true,actionType:'click'}));
@@ -56,18 +57,25 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  db=new DatabaseSync(dir+'/site.sqlite');const token='a'.repeat(64);db.prepare('INSERT INTO sessions VALUES(?,?)').run(createHash('sha256').update(token).digest('hex'),Date.now()+60000);const cookie='cas_admin='+token;
  const homeData=await(await fetch(base+'/api/gallery?view=home')).json();
  const publicHomeProfile=homeData.profiles.find(p=>p._id==='private-test-profile');
- assert.equal(publicHomeProfile.title,'PRIVATE_PANEL_NAME_TEST');
+ assert(HOME_NAMES.includes(publicHomeProfile.title));
+ assert.equal(new Set(homeData.profiles.map(p=>p.title)).size,homeData.profiles.length);
+ assert(!JSON.stringify(homeData).includes('PRIVATE_PANEL_NAME_TEST'));
  assert(!('name' in publicHomeProfile));
  assert(!('label' in publicHomeProfile));
  assert(!('age' in publicHomeProfile));
  const homepage = await (await fetch(base+'/')).text();
- assert.match(homepage,/<h3 dir="auto">PRIVATE_PANEL_NAME_TEST<\/h3>/);
- assert.match(homepage,/alt="Narin"/);
- assert.match(homepage,/alt="Mira"/);
- assert.match(homepage, /<h3 dir="auto">Mira<\/h3>/);
+ for (const card of homeData.profiles) {
+   assert(homepage.includes('<h3 dir="auto">'+card.title+'</h3>'));
+   if (card.photo) {
+     assert(homepage.includes('alt="'+card.title+'"'));
+     assert(homepage.includes('aria-label="'+card.title+' — Message on WhatsApp"'));
+   }
+ }
+ assert(!homepage.includes('PRIVATE_PANEL_NAME_TEST'));
  assert.doesNotMatch(homepage,/Hi, I(?:&#x27;|')m Mira\. WhatsApp is easier for me — no sign-up, no app, no fee\./);
  assert.match(homepage,/<meta property="og:image" content="[^"]*\/images\/test-mira\.webp">/);
- assert.match(homepage,/<meta property="og:image:alt" content="Mira">/);
+ const previewName=homeData.profiles.find(p=>p._id==='whatsapp-test-1').title;
+ assert(homepage.includes('<meta property="og:image:alt" content="'+previewName+'">'));
  assert.doesNotMatch(homepage,/id="meta-pixel-head"/);
  assert.match(homepage,/Message on WhatsApp/);
  assert.doesNotMatch(homepage,/class="chat-profile-action[^"]*"[^>]*href="https:\/\/example\.com\//);

@@ -1,3 +1,4 @@
+import {homeDisplayNames} from './lib/home-display-names.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
 import {mkdirSync,readFileSync} from 'node:fs';
@@ -10,6 +11,9 @@ export const dataDir=resolve(process.env.DATA_DIR||'data');mkdirSync(dataDir,{re
 export const db=new DatabaseSync(resolve(dataDir,'site.sqlite'));
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA journal_size_limit=16777216;
 CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS home_display_names(profile_id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS release_home_display_name AFTER DELETE ON records WHEN OLD.kind='profile'
+BEGIN DELETE FROM home_display_names WHERE profile_id=OLD.id; END;
 CREATE TABLE IF NOT EXISTS public_aliases(alias TEXT PRIMARY KEY, profile_id TEXT UNIQUE);
 CREATE TRIGGER IF NOT EXISTS release_public_alias AFTER DELETE ON records WHEN OLD.kind='profile' BEGIN UPDATE public_aliases SET profile_id=NULL WHERE profile_id=OLD.id; END;
 CREATE TABLE IF NOT EXISTS visitors(id TEXT NOT NULL,day TEXT NOT NULL,last_seen INTEGER NOT NULL,PRIMARY KEY(id,day));
@@ -44,18 +48,12 @@ function profileWithTitle(p, title){
 export function publicProfile(p){
  return profileWithTitle(p, publicAlias(p._id));
 }
-export function publicGallery({ usePanelTitles = false } = {}) {
- const {settings,profiles}=gallery();
+export function publicGallery({ home = false } = {}, {settings,profiles}=gallery()) {
  const sums=new Map(db.prepare("SELECT profile_id,total FROM clicks WHERE day=?").all(dayKey()).map(r=>[r.profile_id,r.total]));
  const live=profiles.filter(p=>p.visible!==false).sort((a,b)=>(sums.get(a._id)||0)-(sums.get(b._id)||0)||(a.order||0)-(b.order||0));
- return {
-  settings,
-  profiles:live.map(p=>{
-   if (!usePanelTitles) return publicProfile(p);
-   const title = typeof p.title === 'string' && p.title.trim() ? p.title : 'Profile';
-   return profileWithTitle(p, title);
-  })
- };
+ if (!home) return {settings, profiles:live.map(publicProfile)};
+ const names=homeDisplayNames(db,live);
+ return {settings, profiles:live.map(p=>profileWithTitle(p,names.get(p._id)))};
 }
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 export const put=(id,kind,value)=>{const result=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));if(kind==='profile')publicAlias(id);return result};
