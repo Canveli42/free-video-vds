@@ -188,9 +188,7 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
             aria-pressed={profile._id === activeProfileId}
             onClick={() => { setActiveProfileId(profile._id); setError(''); }}
           ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Kart bağlantısına yapılan tıklama sayısı; benzersiz kişi sayısı değildir."><small>Bugün: {clickStats ? clickStats.today[profile._id] ?? 0 : '—'}</small><small>Dün: {clickStats ? clickStats.yesterday[profile._id] ?? 0 : '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small>
-            <small className="profile-tab-home-name">{homeNames[profile._id]
-              ? <>Sitede görünen ad <bdi>{homeNames[profile._id]}</bdi></>
-              : 'Ana sayfada görünmüyor'}</small>
+            {homeNames[profile._id] && <small className="profile-tab-home-name"><bdi>{homeNames[profile._id]}</bdi></small>}
             <small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small>{profile._id.startsWith('src') && <span className={`profile-tab-lock${locks[profile._id] ? ' on' : ''}`} role="button" title={locks[profile._id] ? 'Sitede kapali, acmak icin bas' : 'Sitede acik, kapatmak icin bas'} onClick={async e => { e.stopPropagation(); e.preventDefault(); try { const d = await manage({ action: 'sourceToggle', profileId: profile._id }); setHomeNames(d.homeNames); setLocks(old => ({ ...old, [profile._id]: d.locked })); setProfiles(old => old.map(p => p._id === profile._id ? { ...p, visible: !d.locked } : p)); setNotice((profile.title || 'Profil') + (d.locked ? ' sitede kapatildi.' : ' yeniden acildi.')); } catch (err) { setError((err as Error).message); } }}>{locks[profile._id] ? 'Kapali' : 'Acik'}</span>}</button>)}
         </div>
 </section>

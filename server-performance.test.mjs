@@ -128,7 +128,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const alias=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get('private-test-profile').alias;assert.equal(alias,pp.title);
  const adminHtml=await(await fetch(base+'/casper',{headers:{cookie}})).text();assert(adminHtml.includes('PRIVATE_PANEL_NAME_TEST'));assert(adminHtml.includes('Sunucu ve otomatik bakım'));
  const realNameRow='<small class="profile-tab-title">PRIVATE_PANEL_NAME_TEST</small>';
- const siteNameRow=name=>'<small class="profile-tab-home-name">Sitede görünen ad <bdi>'+name+'</bdi></small>';
+ const siteNameRow=name=>'<small class="profile-tab-home-name"><bdi>'+name+'</bdi></small>';
  assert(adminHtml.includes(realNameRow+siteNameRow(publicHomeProfile.title)));
  const panelNames=async()=> (await (await post('/api/casper/manage',{action:'clickStats'},cookie)).json()).homeNames;
  assert.deepEqual(await panelNames(),Object.fromEntries(homeData.profiles.map(p=>[p._id,p.title])));
@@ -143,7 +143,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.equal(hide.status,200);
  assert(!(added.id in await panelNames()));
  const hiddenPanel=await (await fetch(base+'/casper',{headers:{cookie}})).text();
- assert(hiddenPanel.includes('<small class="profile-tab-title">Gizli profil</small><small class="profile-tab-home-name">Ana sayfada görünmüyor</small>'));
+ assert(hiddenPanel.includes('<small class="profile-tab-title">Gizli profil</small><small class="profile-tab-contact'));
  const addedAlias=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get(added.id).alias;assert.notEqual(addedAlias,alias);
  assert.equal((await post('/api/casper/manage',{action:'delete',id:added.id},cookie)).status,200);assert.equal(db.prepare('SELECT profile_id FROM public_aliases WHERE alias=?').get(addedAlias).profile_id,null);
  const counters=await(await post('/api/casper/manage',{action:'clickStats'},cookie)).json();assert.equal(counters.today['test-counter'],3);assert.equal(counters.viewsToday['test-counter'],8);
