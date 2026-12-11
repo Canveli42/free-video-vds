@@ -35,7 +35,7 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
 
     function changeCounts() {
       counters.forEach(counter => {
-        counter.textContent = String(1 + Math.floor(Math.random() * 500));
+        counter.textContent = String(1 + Math.floor(Math.random() * 100));
       });
     }
     function syncTimer() {
