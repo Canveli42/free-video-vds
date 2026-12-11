@@ -26,6 +26,33 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
 }) {
   const copy = supportCopy[language];
   const grid = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!whatsappOnly || !grid.current) return;
+    const counters = grid.current.querySelectorAll<HTMLElement>('[data-demo-count]');
+    if (!counters.length) return;
+    let timer: number | undefined;
+
+    function changeCounts() {
+      counters.forEach(counter => {
+        counter.textContent = String(1 + Math.floor(Math.random() * 500));
+      });
+    }
+    function syncTimer() {
+      window.clearInterval(timer);
+      if (document.hidden) return;
+      changeCounts();
+      timer = window.setInterval(changeCounts, 20000);
+    }
+
+    syncTimer();
+    document.addEventListener('visibilitychange', syncTimer);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncTimer);
+    };
+  }, [cards, whatsappOnly]);
+
   useEffect(() => {
     if (!whatsappOnly || !grid.current || !('IntersectionObserver' in window)) return;
     const badges = Array.from(grid.current.querySelectorAll<HTMLElement>('.chat-profile-badge:not(.is-off)'));
@@ -97,7 +124,19 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
             loading={eager && index < 3 ? 'eager' : 'lazy'}
             fetchPriority={eager && index === 0 ? 'high' : undefined}
             alt={profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
-            {whatsappOnly && profile.photo && href && <span className="chat-profile-online" dir="ltr">Online</span>}
+            {whatsappOnly && profile.photo && href && <div className="chat-card-stats" dir="ltr">
+              <span className="chat-profile-online">Online</span>
+              <span className="chat-card-demo" dir={language === 'ur' ? 'rtl' : 'ltr'} title={copy.demoChatCount}>
+                <span>{copy.demo}</span>
+                <span className="chat-demo-value">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-4 3v-3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5Z"/>
+                  </svg>
+                  <span className="chat-demo-description">{copy.demoChatCount}</span>
+                  <span data-demo-count="" translate="no" />
+                </span>
+              </span>
+            </div>}
             {href ? <a className="chat-profile-cover" href={`/api/profile-contact/${encodeURIComponent(profile._id)}`} target="_blank" rel="noopener noreferrer" aria-label={`${profile.title} — ${action}`}></a> : null}
             <span className={`chat-profile-badge${href ? '' : ' is-off'}`}>{href && whatsapp && <WhatsAppIcon />}<span>{href ? (whatsapp ? 'WhatsApp' : action) : copy.noContact}</span></span>
           </div>

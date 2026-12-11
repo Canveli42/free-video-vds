@@ -87,7 +87,19 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     </header>
     {error && <p className="status error" role="status">{ui.error}</p>}
     {!data && !error && <p className="gallery-message">{ui.loading}</p>}
-    {isHome ? <main><h1 className="chat-home-flame-title"><span aria-hidden="true">🔥</span><span>FREE HOT VIDEO CHAT LIVE</span><span aria-hidden="true">🔥</span></h1>{data && <PublicProfiles cards={cards} language={language} eager whatsappOnly showHeading={false} showReport={false} />}</main> : <>
+    {isHome ? <main>
+      <h1 className="chat-home-flame-title">
+        <span aria-hidden="true">🔥</span><span>FREE HOT VIDEO CHAT LIVE</span><span aria-hidden="true">🔥</span>
+      </h1>
+      {data && <>
+        <p className="chat-list-count">
+          <span>{homepage.onlineList}</span>
+          <span aria-hidden="true"> · </span>
+          <strong>{cards.length} {cards.length === 1 ? homepage.oneProfile : homepage.manyProfiles}</strong>
+        </p>
+        <PublicProfiles cards={cards} language={language} eager whatsappOnly showHeading={false} showReport={false} />
+      </>}
+    </main> : <>
       {data && <PublicProfiles cards={cards} language={language} />}
       <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
       <section className="reader-note" aria-labelledby="reader-note-title">
@@ -107,6 +119,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       {isHome && <a href="/legal/terms.html">{homepage.terms}</a>}
     </footer>
     {isHome && <p className="chat-landing-age">{homepage.homeAgeNote}</p>}
+    {isHome && cards.length > 0 && <p className="chat-tap-hint">{homepage.tapToChat}</p>}
     {!isHome && <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>}
     </div>
   </>;
