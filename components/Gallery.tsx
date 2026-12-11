@@ -75,7 +75,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       <div className="site-toolbar">
         <a className="site-brand" href={isHome ? "/" : homePath(language)} aria-label="Free Video Chat Live — Home" dir="ltr">
           <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
-          <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
+          <span className="site-brand-wordmark"><span>FREE HOT VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
         </a>
         {!isHome && <LanguageMenu language={language} pathFor={languagePath}/>}
       </div>
@@ -87,7 +87,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     </header>
     {error && <p className="status error" role="status">{ui.error}</p>}
     {!data && !error && <p className="gallery-message">{ui.loading}</p>}
-    {isHome ? <main>{data && <PublicProfiles cards={cards} language={language} eager whatsappOnly showHeading={false} showReport={false} />}</main> : <>
+    {isHome ? <main><h1 className="chat-home-flame-title"><span aria-hidden="true">🔥</span><span>FREE HOT VIDEO CHAT LIVE</span><span aria-hidden="true">🔥</span></h1>{data && <PublicProfiles cards={cards} language={language} eager whatsappOnly showHeading={false} showReport={false} />}</main> : <>
       {data && <PublicProfiles cards={cards} language={language} />}
       <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
       <section className="reader-note" aria-labelledby="reader-note-title">
