@@ -80,6 +80,10 @@ function authorized(req){const token=cookie(req);if(!/^[a-f0-9]{64}$/.test(token
 function auth(req,res,next){if(!authorized(req))return res.status(401).json({error:'Tekrar giriş yapın.'});next()}
 function origin(req,res,next){const expected=publicOrigin||`http://${req.headers.host}`;if(req.get('origin')!==expected)return res.status(403).json({error:'İstek doğrulanamadı.'});next()}
 function challenge(){const a=1+Math.floor(Math.random()*9),b=1+Math.floor(Math.random()*9);const payload=Buffer.from(JSON.stringify({a,b,expires:Date.now()+300000,nonce:randomBytes(12).toString('hex')})).toString('base64url');return {question:`${a} + ${b} = ?`,token:payload+'.'+sign(payload)}}
+function panelHomeNames(sourceGallery = gallery()) {
+  const {profiles} = publicGallery({home:true}, sourceGallery);
+  return Object.fromEntries(profiles.filter(profile => profile.visible).map(profile => [profile._id, profile.title]));
+}
 app.get('/api/gallery',(req,res)=>res.json(publicGallery({ home:req.query.view==='home' })));
 function reportProfile(id) {
   if (typeof id !== 'string' || !id || id.length > 160) return null;
@@ -142,7 +146,7 @@ app.post('/api/casper/logout',origin,(req,res)=>{db.prepare('DELETE FROM session
 const string=(v,max=200)=>{if(typeof v!=='string'||v.length>max)throw Error('Alan uzunluğunu kontrol edin.');return v.trim()};
 const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');if(v.startsWith('/uploads/'))protectUpload(db,v);return v};
 app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body;if(b.action==='events'){db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-604800000);const rows=db.prepare("SELECT c.id,c.escort_id,c.kind,c.detail,c.created_at,p.name FROM source_changes c LEFT JOIN source_profiles p ON p.escort_id=c.escort_id ORDER BY c.created_at DESC LIMIT 400").all();const last=db.prepare("SELECT value FROM source_config WHERE key='last_run'").get()?.value||null;return res.json({events:rows,last})}if(b.action==='clearEvents'){db.prepare('DELETE FROM source_changes').run();return res.json({ok:true})}if(b.action==='password'){const cfg=get('auth');if(!cfg)throw Error('Hesap kurulu değil.');if(typeof b.current!=='string'||typeof b.next!=='string'||b.next.length<8||b.next.length>128)throw Error('Yeni şifre 8-128 karakter olmalı.');const old=await promisify(scrypt)(b.current,cfg.salt,64);if(!safeEqual(old.toString('hex'),cfg.hash))throw Error('Mevcut şifre hatalı.');const salt=randomBytes(16).toString('hex');const nh=(await promisify(scrypt)(b.next,salt,64)).toString('hex');db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run('auth','auth',JSON.stringify({username:cfg.username,salt,hash:nh}));db.prepare('DELETE FROM sessions WHERE token<>?').run(hash(cookie(req)));return res.json({ok:true})}if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json(operations.status());if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey()));
-if(b.action==='cloak')return res.json(cloakReport(dataDir,b.range));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json(clickStats());
+if(b.action==='cloak')return res.json(cloakReport(dataDir,b.range));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json({...clickStats(),homeNames:panelHomeNames()});
 if(b.action==='sourceLocks'){
  const map={};
  for(const r of db.prepare('SELECT profile_id,locked FROM source_profiles WHERE profile_id IS NOT NULL').all())map[r.profile_id]=!!r.locked;
@@ -154,7 +158,7 @@ if(b.action==='sourceToggle'){
  const on=!row.locked;
  db.prepare('UPDATE source_profiles SET locked=? WHERE escort_id=?').run(on?1:0,row.escort_id);
  if(row.profile_id){const p=get(row.profile_id);if(p){p.visible=!on;put(row.profile_id,'profile',p)}}
- return res.json({ok:true,locked:on});
+ return res.json({ok:true,locked:on,homeNames:panelHomeNames()});
 }if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
 if(b.action==='add'){if(!['click','whatsapp'].includes(b.actionType))throw Error('Kart seçeneği geçersiz.');const id=crypto.randomUUID(),all=allProfiles();put(id,'profile',{_id:id,title:'Yeni profil',slug:anonSlug(id),anon:true,label:labelFor(id),name:nameFor(id),age:ageFor(id),photo:'',link:'',order:Date.now(),visible:true,actionType:b.actionType,region:pickRegion(all)});return res.json({ok:true,id})}
 if(typeof b.id!=='string'||!get(b.id)||!gallery().profiles.some(p=>p._id===b.id))return res.status(404).json({error:'Profil bulunamadı.'});if(b.action==='delete'){db.prepare("DELETE FROM records WHERE id=? AND kind='profile'").run(b.id);return res.json({ok:true})}if(b.action!=='save')throw Error('İşlem geçersiz.');if(!['click','whatsapp'].includes(b.actionType)||typeof b.visible!=='boolean'||!Number.isFinite(b.order)||b.order<0||b.order>1e15)throw Error('Profil bilgileri geçersiz.');const old=get(b.id),title=string(b.title,150);put(b.id,'profile',{...old,title,slug:old.slug||anonSlug(b.id),photo:photo(b.photo),link:profileDestination(string(b.link,2048)),order:b.order,visible:b.visible,actionType:b.actionType});res.json({ok:true})}catch(e){res.status(400).json({error:e.message})}});
@@ -249,7 +253,8 @@ app.get(['/:lang/video-chat/:slug','/:lang/video-chat/:slug/'],(req,res)=>render
 app.get(['/','/en/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
   const path=req.path.replace(/\/$/,'')||'/';
   if(path==='/casper'){
-    const props=authorized(req)?{page:'admin',initial:gallery()}:{page:'login',challenge:challenge()};
+    const initial = authorized(req) ? gallery() : null;
+    const props = initial ? {page:'admin', initial:{...initial, homeNames:panelHomeNames(initial)}} : {page:'login', challenge:challenge()};
     return shell(req,res,props,{lang:'tr',title:'CAS Ajansı · Yönetim',description:'Yönetim paneli',canonicalPath:'/casper',noindex:true});
   }
   const isHome=path==='/'||path==='/en';

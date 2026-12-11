@@ -23,6 +23,7 @@ async function manage(body: Record<string, unknown>) {
   return data;
 }
 type VisitorMetrics = { last30Minutes: number; yesterday: number; today: number; activeNow: number; asOf: string; lastRecordedAt?: string | null };
+type HomeNames = Record<string, string>;
 type ProfileClickStats = { today: Record<string, number>; yesterday: Record<string, number>; asOf: string };
 function Editor({ profile, defaultActionType, removed, saved, notice }: { profile: Profile; defaultActionType: 'click' | 'whatsapp'; removed: (id: string) => void; saved: (profile: Profile) => void; notice: (message: string) => void }) {
   const [uploadStatus, setUploadStatus] = useState('');
@@ -59,9 +60,10 @@ function Editor({ profile, defaultActionType, removed, saved, notice }: { profil
     }}>Sil</button></div>
   </form></article>;
 }
-export default function Admin({ initial }: { initial: GalleryData }) {
+export default function Admin({ initial }: { initial: GalleryData & { homeNames: HomeNames } }) {
   const [uploadStatus, setUploadStatus] = useState('');
   const [profiles, setProfiles] = useState(initial.profiles);
+  const [homeNames, setHomeNames] = useState(initial.homeNames);
   const [activeProfileId, setActiveProfileId] = useState(initial.profiles[0]?._id ?? '');
   const [title, setTitle] = useState(initial.settings.title);
   const [subtitle, setSubtitle] = useState(initial.settings.subtitle);
@@ -111,13 +113,18 @@ export default function Admin({ initial }: { initial: GalleryData }) {
       loading = true;
       try {
         const next = await manage({ action: 'clickStats' });
-        if (mounted) { setClickStats(next as ProfileClickStats); setClickError(false); }
+        if (mounted) { setClickStats(next as ProfileClickStats); setHomeNames(next.homeNames); setClickError(false); }
       } catch { if (mounted) setClickError(true); }
       finally { loading = false; }
     };
     void refreshClicks();
     const timer = window.setInterval(refreshClicks, 30_000);
-    return () => { mounted = false; window.clearInterval(timer); };
+    document.addEventListener('visibilitychange', refreshClicks);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshClicks);
+    };
   }, []);
 
   useEffect(() => {
@@ -180,7 +187,11 @@ export default function Admin({ initial }: { initial: GalleryData }) {
             className={`profile-tab${profile._id === activeProfileId ? ' active' : ''}${locks[profile._id] ? ' is-off' : ' is-open'}`}
             aria-pressed={profile._id === activeProfileId}
             onClick={() => { setActiveProfileId(profile._id); setError(''); }}
-          ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Kart bağlantısına yapılan tıklama sayısı; benzersiz kişi sayısı değildir."><small>Bugün: {clickStats ? clickStats.today[profile._id] ?? 0 : '—'}</small><small>Dün: {clickStats ? clickStats.yesterday[profile._id] ?? 0 : '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small><small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small>{profile._id.startsWith('src') && <span className={`profile-tab-lock${locks[profile._id] ? ' on' : ''}`} role="button" title={locks[profile._id] ? 'Sitede kapali, acmak icin bas' : 'Sitede acik, kapatmak icin bas'} onClick={async e => { e.stopPropagation(); e.preventDefault(); try { const d = await manage({ action: 'sourceToggle', profileId: profile._id }); setLocks(old => ({ ...old, [profile._id]: d.locked })); setProfiles(old => old.map(p => p._id === profile._id ? { ...p, visible: !d.locked } : p)); setNotice((profile.title || 'Profil') + (d.locked ? ' sitede kapatildi.' : ' yeniden acildi.')); } catch (err) { setError((err as Error).message); } }}>{locks[profile._id] ? 'Kapali' : 'Acik'}</span>}</button>)}
+          ><span className="profile-tab-toprow"><span>Model {index + 1}</span><span className="profile-tab-click-stats" title="Kart bağlantısına yapılan tıklama sayısı; benzersiz kişi sayısı değildir."><small>Bugün: {clickStats ? clickStats.today[profile._id] ?? 0 : '—'}</small><small>Dün: {clickStats ? clickStats.yesterday[profile._id] ?? 0 : '—'}</small></span></span><small className="profile-tab-title">{profile.title || 'İsimsiz profil'}</small>
+            <small className="profile-tab-home-name">{homeNames[profile._id]
+              ? <>Sitede görünen ad <bdi>{homeNames[profile._id]}</bdi></>
+              : 'Ana sayfada görünmüyor'}</small>
+            <small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small>{profile._id.startsWith('src') && <span className={`profile-tab-lock${locks[profile._id] ? ' on' : ''}`} role="button" title={locks[profile._id] ? 'Sitede kapali, acmak icin bas' : 'Sitede acik, kapatmak icin bas'} onClick={async e => { e.stopPropagation(); e.preventDefault(); try { const d = await manage({ action: 'sourceToggle', profileId: profile._id }); setHomeNames(d.homeNames); setLocks(old => ({ ...old, [profile._id]: d.locked })); setProfiles(old => old.map(p => p._id === profile._id ? { ...p, visible: !d.locked } : p)); setNotice((profile.title || 'Profil') + (d.locked ? ' sitede kapatildi.' : ' yeniden acildi.')); } catch (err) { setError((err as Error).message); } }}>{locks[profile._id] ? 'Kapali' : 'Acik'}</span>}</button>)}
         </div>
 </section>
 
