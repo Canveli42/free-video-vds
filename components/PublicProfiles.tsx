@@ -126,13 +126,12 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
             alt={profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
             {whatsappOnly && profile.photo && href && <div className="chat-card-stats" dir="ltr">
               <span className="chat-profile-online">Online</span>
-              <span className="chat-card-demo" dir={language === 'ur' ? 'rtl' : 'ltr'} title={copy.demoChatCount}>
-                <span>{copy.demo}</span>
+              <span className="chat-card-demo" dir={language === 'ur' ? 'rtl' : 'ltr'}>
                 <span className="chat-demo-value">
                   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
                     <path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-4 3v-3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5Z"/>
                   </svg>
-                  <span className="chat-demo-description">{copy.demoChatCount}</span>
+                  <span className="chat-demo-description">{copy.chatIndicator}</span>
                   <span data-demo-count="" translate="no" />
                 </span>
               </span>
