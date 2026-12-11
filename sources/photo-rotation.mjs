@@ -1,6 +1,6 @@
-const PERIOD = 12 * 60 * 60 * 1000;
+export const PERIOD = 12 * 60 * 60 * 1000;
 const RETRY = 5 * 60 * 1000;
-const checkpoint = 'last_full_photo_rotation';
+export const checkpoint = 'last_full_photo_rotation';
 const thumb = file => '/images/pool/t/' + file;
 const fileFor = photo => /^\/images\/pool\/(?:t\/)?([^/]+)$/.exec(photo || '')?.[1];
 
@@ -23,6 +23,23 @@ function plan(cards, photos) {
     chosen[j] = free.shift();
   }
   return chosen;
+}
+
+export function assignPhotos(db, cards, choices, now, logSwap) {
+  const release = db.prepare('UPDATE photo_pool SET in_use=0,profile_id=NULL WHERE profile_id=?');
+  const take = db.prepare('UPDATE photo_pool SET in_use=1,profile_id=?,last_used_at=? WHERE id=?');
+  const remember = db.prepare('INSERT OR REPLACE INTO photo_history(profile_id,photo_id,used_at) VALUES(?,?,?)');
+  const photoId = db.prepare('UPDATE source_profiles SET photo_id=? WHERE escort_id=?');
+  const setPhoto = db.prepare("UPDATE records SET data=json_set(data,'$.photo',?) WHERE id=? AND kind='profile'");
+  cards.forEach(card => release.run(card.owner));
+  cards.forEach((card, i) => {
+    const photo = choices[i];
+    take.run(card.owner, now, photo.id);
+    remember.run(card.owner, photo.id, now);
+    if (card.escort_id) photoId.run(photo.id, card.escort_id);
+    setPhoto.run(thumb(photo.file), card.id);
+    logSwap(card.owner, card.title);
+  });
 }
 
 export function rotatePhotos(db, now, available, logSwap) {
@@ -60,20 +77,7 @@ export function rotatePhotos(db, now, available, logSwap) {
       db.exec('COMMIT');
       return {next: now + RETRY, changed: 0};
     }
-    const release = db.prepare('UPDATE photo_pool SET in_use=0,profile_id=NULL WHERE profile_id=?');
-    const take = db.prepare('UPDATE photo_pool SET in_use=1,profile_id=?,last_used_at=? WHERE id=?');
-    const remember = db.prepare('INSERT OR REPLACE INTO photo_history(profile_id,photo_id,used_at) VALUES(?,?,?)');
-    const photoId = db.prepare('UPDATE source_profiles SET photo_id=? WHERE escort_id=?');
-    const setPhoto = db.prepare("UPDATE records SET data=json_set(data,'$.photo',?) WHERE id=? AND kind='profile'");
-    cards.forEach(card => release.run(card.owner));
-    cards.forEach((card, i) => {
-      const photo = choices[i];
-      take.run(card.owner, now, photo.id);
-      remember.run(card.owner, photo.id, now);
-      if (card.escort_id) photoId.run(photo.id, card.escort_id);
-      setPhoto.run(thumb(photo.file), card.id);
-      logSwap(card.owner, card.title);
-    });
+    assignPhotos(db, cards, choices, now, logSwap);
     db.prepare('INSERT OR REPLACE INTO source_config(key,value) VALUES(?,?)').run(checkpoint, String(now));
     db.exec('COMMIT');
     return {next: now + PERIOD, changed: cards.length};

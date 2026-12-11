@@ -4,6 +4,8 @@ import {db} from './db.mjs';
 import {logEvent} from './events.mjs';
 import {rotatePhotos} from './photo-rotation.mjs';
 
+import {balancePhotos} from './photo-balance.mjs';
+
 function sourceSyncRunning(lock) {
   let pid;
   try { pid = Number(readFileSync(lock, 'utf8')); }
@@ -16,13 +18,16 @@ function sourceSyncRunning(lock) {
 export function schedulePhotoRotation(dataDir) {
   const lock = resolve(dataDir, '.source-sync-lock');
   const folder = resolve('public/images/pool/t');
+  const bundled = resolve('dist/pool/t');
   function tick() {
     let next = Date.now() + 60000;
     try {
       if (!sourceSyncRunning(lock)) {
-        const result = rotatePhotos(db, Date.now(), file => existsSync(resolve(folder, file)),
-          (owner, name) => logEvent(owner, 'swap', name, null));
-        next = result.next;
+        const now = Date.now();
+        const available = file => existsSync(resolve(folder, file)) || existsSync(resolve(bundled, file));
+        const result = rotatePhotos(db, now, available, (owner, name) => logEvent(owner, 'swap', name, null));
+        next = Math.min(result.next, balancePhotos(db, now, available,
+          (owner, name) => logEvent(owner, 'swap', name, '6 saatlik tıklama dengesi')));
         if (result.changed) console.log('Photo rotation:', result.changed, 'profiles');
       }
     } catch (error) { console.error('Photo rotation:', error.message); }

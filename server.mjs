@@ -72,6 +72,7 @@ app.use('/assets',express.static(resolve('dist'),{index:false,maxAge:'1h'}));
 app.use('/blog-assets',express.static(resolve('public/blog-assets'),{index:false,maxAge:'1y',immutable:true}));
 app.get('/chat-region.svg',(_req,res)=>res.sendFile(resolve('public/chat-region.svg'),{maxAge:'1d'}));
 app.get('/model-offline-placeholder.webp',(_req,res)=>res.sendFile(resolve('public/model-offline-placeholder.webp')));
+app.use('/images/pool',express.static(resolve('dist/pool'),{index:false,maxAge:'1d'}));
 app.use('/images',express.static(resolve('public/images'),{index:false,maxAge:'1d'}));
 app.use('/uploads',express.static(uploadDir,{index:false,maxAge:'1d',setHeaders(res){res.set('Content-Security-Policy',"default-src 'none'; sandbox")}}));
 function cookie(req){return req.headers.cookie?.split(';').map(v=>v.trim()).find(v=>v.startsWith('cas_admin='))?.slice(10)||''}

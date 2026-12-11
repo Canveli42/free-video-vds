@@ -1,6 +1,12 @@
 import {build} from 'esbuild';
+import sharp from 'sharp';
 import {mkdir,copyFile,readFile,writeFile} from 'node:fs/promises';
-await mkdir('dist',{recursive:true});
+await mkdir('dist/pool/t',{recursive:true});
+// The deployment preserves the live photo pool. Bundle this replacement with the site assets.
+await copyFile('pool-seed/p-66.jpg','dist/pool/p-66.jpg');
+const card66 = await sharp('pool-seed/p-66.jpg').rotate().resize({width:289,withoutEnlargement:true})
+  .jpeg({quality:74,mozjpeg:true}).toFile('dist/pool/t/p-66.jpg');
+console.log('p-66 card:',card66.width,'x',card66.height,card66.size,'bytes');
 await build({entryPoints:['client.tsx'],outfile:'dist/client.js',bundle:true,minify:true,format:'esm',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}});
 await build({
  stdin:{
