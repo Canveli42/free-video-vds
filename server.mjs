@@ -1,3 +1,4 @@
+import {schedulePhotoRotation} from './sources/photo-schedule.mjs';
 import {setupUploadMaintenance,cleanUploads,protectUpload} from './upload-maintenance.mjs';
 import {setupMaintenance,compactHistory,compactProfileMetrics} from './maintenance.mjs';
 import {setupTraffic,recordSource,sourceReport} from './traffic.mjs';
@@ -292,6 +293,7 @@ function notFound(req,res,forced){
 }
 app.use((err,req,res,next)=>{console.error('Request failed',err.message);res.status(err.code==='LIMIT_FILE_SIZE'?413:500).json({error:err.code==='LIMIT_FILE_SIZE'?'Fotoğraf en fazla 6 MB olabilir.':'İşlem tamamlanamadı.'})});
 app.use((req,res)=>notFound(req,res));
+schedulePhotoRotation(dataDir);
 const server=app.listen(port,host,()=>console.log(`Site hazır: http://${host}:${port}`));
 setInterval(()=>{const now=Date.now();db.prepare('DELETE FROM sessions WHERE expires<?').run(now);db.prepare('DELETE FROM attempts WHERE expires<?').run(now)},3600000).unref();
 function maintainHistory(){try{

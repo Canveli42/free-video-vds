@@ -1,6 +1,7 @@
 import {mkdirSync,writeFileSync,existsSync,rmSync,readFileSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {db} from './db.mjs';
+import {logEvent} from './events.mjs';
 import {listCity,detail,close} from './escortnews.mjs';
 
 const dataDir=resolve(process.env.DATA_DIR||'data');
@@ -17,15 +18,10 @@ process.on('exit',done);process.on('SIGINT',()=>{done();process.exit(130)});
 process.on('SIGTERM',()=>{done();process.exit(143)});
 process.on('SIGHUP',()=>{done();process.exit(129)});
 
-for(const [c,d] of [['last_band','INTEGER DEFAULT 0'],['clicks_at_entry','INTEGER DEFAULT 0']]){
-  try{db.exec(`ALTER TABLE source_profiles ADD COLUMN ${c} ${d}`)}catch{}
-}
-
 const cfg=k=>db.prepare('SELECT value FROM source_config WHERE key=?').get(k)?.value;
 const setCfg=(k,v)=>db.prepare('INSERT INTO source_config(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k,String(v));
 const CITY=cfg('city_url')||'https://escortnews.eu/tr/escorts/Cyprus/Kyrenia.html';
 const BAND=Number(cfg('band')||20);
-const MAXSWAP=Number(cfg('max_swap')||10);
 const REMOVE_AFTER_MS = 24 * 60 * 60 * 1000;
 import {notify} from './notify.mjs';
 const REGION=cfg('region')||'karachi';
@@ -34,31 +30,14 @@ const putRec=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONF
 const getRec=id=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 const saveRec=p=>putRec.run(p._id,'profile',JSON.stringify(p));
 const EVENT_KEEP=7*86400000;
-db.exec(`CREATE TABLE IF NOT EXISTS source_notification_queue(
-  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, detail TEXT
-)`);
-const logEvent=(id,kind,name,detail)=>{
-  db.exec('SAVEPOINT source_event');
-  try {
-    const event = db.prepare('INSERT INTO source_changes(escort_id,kind,detail,created_at) VALUES(?,?,?,?)')
-      .run(id,kind,detail||null,Date.now());
-    db.prepare('INSERT INTO source_notification_queue(id,kind,name,detail) VALUES(?,?,?,?)')
-      .run(event.lastInsertRowid,kind,name||id,detail||null);
-    db.exec('RELEASE source_event');
-  } catch (error) {
-    db.exec('ROLLBACK TO source_event; RELEASE source_event');
-    throw error;
-  }
-};
 
 function borrow(pid){
-  const row=db.prepare('SELECT id,file FROM photo_pool WHERE in_use=0 AND id NOT IN (SELECT photo_id FROM photo_history WHERE profile_id=?) ORDER BY last_used_at ASC, random() LIMIT 1').get(pid);
+  const row=db.prepare('SELECT p.id,p.file FROM photo_pool p LEFT JOIN photo_history h ON h.photo_id=p.id AND h.profile_id=? WHERE p.in_use=0 ORDER BY (h.used_at IS NOT NULL), h.used_at, p.last_used_at, random() LIMIT 1').get(pid);
   if(!row)return null;
   db.prepare('UPDATE photo_pool SET in_use=1,profile_id=?,last_used_at=? WHERE id=?').run(pid,Date.now(),row.id);
   db.prepare('INSERT OR IGNORE INTO photo_history(profile_id,photo_id,used_at) VALUES(?,?,?)').run(pid,row.id,Date.now());
   return row.file;
 }
-function giveBack(photoId){if(photoId)db.prepare('UPDATE photo_pool SET in_use=0,profile_id=NULL WHERE id=?').run(photoId)}
 const linkFor=phone=>'https://api.whatsapp.com/send?phone='+String(phone).replace(/\D/g,'');
 
 function ensureProfile(row){
@@ -151,25 +130,6 @@ for (const row of expired) {
   }
 }
 
-const live=db.prepare("SELECT p.*,COALESCE((SELECT SUM(total) FROM clicks WHERE profile_id=p.profile_id),0) clicks FROM source_profiles p WHERE p.auto_hidden=0 AND p.profile_id IS NOT NULL").all();
-for(const r of live){
-  const b=Math.floor(r.clicks/BAND);
-  if(b!==r.last_band){
-    db.prepare('UPDATE source_profiles SET last_band=?,band_entered_at=?,clicks_at_entry=?,swap_count=0 WHERE escort_id=?').run(b,now,r.clicks,r.escort_id);
-    r.last_band=b;r.band_entered_at=now;r.clicks_at_entry=r.clicks;r.swap_count=0;
-  }
-}
-for(const r of live.filter(r=>!r.locked&&r.swap_count<2&&r.band_entered_at<now-86400000&&r.clicks-r.clicks_at_entry<=0&&getRec(r.profile_id)?.visible!==false).sort((a,b)=>a.clicks-b.clicks).slice(0,MAXSWAP)){
-  const file=borrow(r.escort_id);
-  if(!file)break;
-  giveBack(r.photo_id);
-  db.prepare('UPDATE source_profiles SET photo_id=?,swap_count=swap_count+1,band_entered_at=? WHERE escort_id=?')
-    .run(db.prepare('SELECT id FROM photo_pool WHERE file=?').get(file).id,now,r.escort_id);
-  const p=getRec(r.profile_id);
-  if(p){p.photo='/images/pool/t/'+file;saveRec(p)}
-  logEvent(r.escort_id,'swap',r.name,null);
-}
-
 const all=db.prepare("SELECT id,data FROM records WHERE kind='profile'").all().map(r=>({id:r.id,p:JSON.parse(r.data)})).filter(x=>x.p.visible!==false);
 const sumC=db.prepare("SELECT COALESCE(SUM(total),0) n FROM clicks WHERE profile_id=?");
 const shQ=db.prepare("SELECT last_shown_at FROM source_profiles WHERE profile_id=?");
@@ -196,6 +156,6 @@ if (queued.length) {
 }
 
 const free=db.prepare('SELECT COUNT(*) n FROM photo_pool WHERE in_use=0').get().n;
-console.log(`gorunur ${live.length}, bos foto ${free}`);
+console.log(`gorunur ${all.length}, bos foto ${free}`);
 if(free<10)console.log('UYARI: bos foto azaldı');
 await close();
