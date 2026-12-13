@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import PublicProfiles, { type PublicCard, type PublicLanguage } from './PublicProfiles';
 import { SupportLinks } from './SiteSupport';
-import LanguageMenu from './LanguageMenu';
 import { homePath, blogPath, homeCopy, topicLabel } from '../lib/public-language.mjs';
 import { languages } from '../lib/translations';
 import { postsForIntent } from '../lib/blog-links';
@@ -34,7 +33,6 @@ export default function IntentPage({ intent, copy, profiles, lang }: { intent: s
             <img src="/favicon.svg?v=1" width="36" height="36" alt="" />
             <span className="site-brand-wordmark"><span>FREE VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
           </a>
-          <LanguageMenu language={language} pathFor={l=>`/${l}/video-chat/${intent}/`}/>
         </div>
       </header>
 

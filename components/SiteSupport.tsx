@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { homePath } from '../lib/public-language.mjs';
 import { reportReasons, supportCopy, supportPath } from '../lib/support-copy.mjs';
 import type { PublicLanguage } from './PublicProfiles';
-import LanguageMenu from './LanguageMenu';
 
 export function SupportLinks({ language }: { language: PublicLanguage }) {
   const copy = supportCopy[language];
@@ -47,7 +46,6 @@ export default function SiteSupport({ language, reportedProfile }: {
         <a className="site-brand" href={homePath(language)} dir="ltr">
           <img src="/favicon.svg?v=1" width="36" height="36" alt="" /> Free Video Chat Live
         </a>
-        <LanguageMenu language={language} pathFor={lang => supportPath(lang) + (reportedProfile ? `?profile=${encodeURIComponent(reportedProfile.id)}#contact` : '')} />
       </div>
     </header>
     <main className="support-content">

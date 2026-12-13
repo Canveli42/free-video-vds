@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import { imgAttrs } from '../wix/media';
 import { SHUFFLE_INTERVAL } from '../lib/shuffle';
 import { languages, languageCopy, siteUi } from '../lib/translations';
-import LanguageMenu from './LanguageMenu';
 import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
 import BlogSection from './BlogSection';
-import { findBlogPost, findBlogPostForLanguage } from '../lib/blog';
 import { supportCopy } from '../lib/support-copy.mjs';
 import PublicProfiles, { destination, type PublicLanguage } from './PublicProfiles';
 import { SupportLinks } from './SiteSupport';
@@ -27,12 +25,6 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const customTitle = language === 'ur' && /[\u0600-\u06ff]/.test(titleValue) && titleValue !== publicCopy.title;
   const titleText = customTitle ? titleValue : publicCopy.title;
   const subtitleText = language === 'ur' && /[\u0600-\u06ff]/.test(subtitleValue) && !/اشتہار/.test(subtitleValue) ? subtitleValue : publicCopy.subtitle;
-  const currentBlogPost = blogMode === 'article' ? findBlogPost(blogSlug) : undefined;
-  const languagePath = (lang:string) => {
-    if (blogMode === 'preview' || blogMode === 'hidden') return homePath(lang);
-    const translated = currentBlogPost?.translationKey && findBlogPostForLanguage(currentBlogPost.translationKey,lang);
-    return translated ? '/blog/'+translated.slug+'/' : blogPath(lang);
-  };
   const visibleProfiles = data?.profiles.filter(profile => profile.visible) ?? [];
   const cards = visibleProfiles;
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = direction; }, [language, direction]);
@@ -73,11 +65,10 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     <div className={isHome ? 'site-page chat-landing' : 'site-page'} lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
     <header className={isHome ? "site-header chat-home-header" : "site-header"}>
       <div className="site-toolbar">
-        <a className="site-brand" href={isHome ? "/" : homePath(language)} aria-label="Free Video Chat Live — Home" dir="ltr">
+        <a className="site-brand" href={isHome ? "/" : homePath(language)} aria-label={'Free Video Chat Live — ' + publicCopy.home} dir="ltr">
           <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
           <span className="site-brand-wordmark"><span>FREE HOT VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
         </a>
-        {!isHome && <LanguageMenu language={language} pathFor={languagePath}/>}
       </div>
       {!isHome && <div className="hero-intro">
         <div className="site-title"><p className="site-heading">{titleText}</p></div>

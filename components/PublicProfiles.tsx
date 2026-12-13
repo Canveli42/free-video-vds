@@ -128,7 +128,7 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
         const link = profile.photo || whatsappOnly ? destination(profile.link) : null;
         const whatsapp = link && whatsappHosts.has(new URL(link).hostname);
         const href = whatsappOnly && !whatsapp ? null : link;
-        const action = whatsappOnly ? 'Message on WhatsApp' : whatsapp ? copy.whatsapp : copy.open;
+        const action = whatsappOnly || whatsapp ? copy.whatsapp : copy.open;
         const report = `${supportPath(language)}?profile=${encodeURIComponent(profile._id)}#contact`;
         return <article className="chat-profile-card" key={profile._id}>
           <div className="chat-profile-media">
@@ -138,7 +138,7 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
             fetchPriority={eager && index === 0 ? 'high' : undefined}
             alt={profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
             {whatsappOnly && profile.photo && href && <div className="chat-card-stats" dir="ltr">
-              <span className="chat-profile-online">Online</span>
+              <span className="chat-profile-online">{language === 'tr' ? 'Çevrimiçi' : 'Online'}</span>
               <span className="chat-card-demo" dir={language === 'ur' ? 'rtl' : 'ltr'}>
                 <span className="chat-demo-value">
                   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
