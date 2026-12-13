@@ -486,6 +486,10 @@
  .ref-totals strong{font-size:23px}
  .ref-scroll th,.ref-scroll td{padding:11px 8px}
 }
+/* On phones the source list scrolls with the page, including touch landscape. */
+@media(max-width:670px),(max-width:960px) and (pointer:coarse){
+ .ref-report > .ref-scroll{max-height:none;overflow:clip}
+}
 @media(max-width:670px){
  .ref-report{padding:13px}
  .ref-report .traffic-heading{gap:12px}
