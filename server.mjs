@@ -5,6 +5,7 @@ import {setupTraffic,recordSource,sourceReport,contactSource} from './traffic.mj
 import {setupCloak,cloakReport} from './cloak.mjs';
 import express from 'express';
 import {createOperations} from './operations.mjs';
+import {languageCountry,connectionSummary} from './lib/turkey-networks.mjs';
 import compression from 'compression';
 import multer from 'multer';
 import sharp from 'sharp';
@@ -58,7 +59,7 @@ setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'}]});
 const operations=createOperations({dataDir,db});
 const support=createSupportStore(db);
 function turkishVisitor(req) {
-  return prefersTurkish(req.get('Accept-Language'), req.get('CF-IPCountry'));
+  return prefersTurkish(req.get('Accept-Language'), languageCountry(req));
 }
 function detectLang(req){return turkishVisitor(req) ? 'tr' : detectPublicLanguage(req.headers['accept-language']||'');}
 const querySuffix=req=>req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'';
@@ -83,7 +84,11 @@ app.use((req,res,next)=>{
   next();
 });
 for(const name of ['favicon.svg','favicon.ico','favicon-32.png','apple-touch-icon.png']) app.get('/'+name,(_req,res)=>res.sendFile(resolve('public',name),{maxAge:'1d'}));
-app.use('/assets',express.static(resolve('dist'),{index:false,maxAge:'1h'}));
+// Cache only the exact CSS/JS versions included in the current HTML for longer.
+const versionedURLs=new Set([...Object.values(scriptURLs),'/assets/style.css?v='+assetVersions.css]);
+app.use('/assets',express.static(resolve('dist'),{index:false,maxAge:'1h',setHeaders(res){
+  if(versionedURLs.has(res.req.originalUrl))res.set('Cache-Control','public, max-age=2592000, immutable');
+}}));
 app.use('/blog-assets',express.static(resolve('public/blog-assets'),{index:false,maxAge:'1y',immutable:true}));
 app.get('/chat-region.svg',(_req,res)=>res.sendFile(resolve('public/chat-region.svg'),{maxAge:'1d'}));
 app.get('/model-offline-placeholder.webp',(_req,res)=>res.sendFile(resolve('public/model-offline-placeholder.webp')));
@@ -164,7 +169,7 @@ try{const {username,password,botToken,botAnswer,website}=req.body;if(typeof pass
 app.post('/api/casper/logout',origin,(req,res)=>{db.prepare('DELETE FROM sessions WHERE token=?').run(hash(cookie(req)));res.clearCookie('cas_admin',{path:'/'});res.json({ok:true})});
 const string=(v,max=200)=>{if(typeof v!=='string'||v.length>max)throw Error('Alan uzunluğunu kontrol edin.');return v.trim()};
 const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');if(v.startsWith('/uploads/'))protectUpload(db,v);return v};
-app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body;if(b.action==='events'){db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-604800000);const rows=db.prepare("SELECT c.id,c.escort_id,c.kind,c.detail,c.created_at,p.name FROM source_changes c LEFT JOIN source_profiles p ON p.escort_id=c.escort_id ORDER BY c.created_at DESC LIMIT 400").all();const last=db.prepare("SELECT value FROM source_config WHERE key='last_run'").get()?.value||null;return res.json({events:rows,last})}if(b.action==='clearEvents'){db.prepare('DELETE FROM source_changes').run();return res.json({ok:true})}if(b.action==='password'){const cfg=get('auth');if(!cfg)throw Error('Hesap kurulu değil.');if(typeof b.current!=='string'||typeof b.next!=='string'||b.next.length<8||b.next.length>128)throw Error('Yeni şifre 8-128 karakter olmalı.');const old=await promisify(scrypt)(b.current,cfg.salt,64);if(!safeEqual(old.toString('hex'),cfg.hash))throw Error('Mevcut şifre hatalı.');const salt=randomBytes(16).toString('hex');const nh=(await promisify(scrypt)(b.next,salt,64)).toString('hex');db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run('auth','auth',JSON.stringify({username:cfg.username,salt,hash:nh}));db.prepare('DELETE FROM sessions WHERE token<>?').run(hash(cookie(req)));return res.json({ok:true})}if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json(operations.status());if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey(),b.view==='unified'));
+app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body;if(b.action==='events'){db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-604800000);const rows=db.prepare("SELECT c.id,c.escort_id,c.kind,c.detail,c.created_at,p.name FROM source_changes c LEFT JOIN source_profiles p ON p.escort_id=c.escort_id ORDER BY c.created_at DESC LIMIT 400").all();const last=db.prepare("SELECT value FROM source_config WHERE key='last_run'").get()?.value||null;return res.json({events:rows,last})}if(b.action==='clearEvents'){db.prepare('DELETE FROM source_changes').run();return res.json({ok:true})}if(b.action==='password'){const cfg=get('auth');if(!cfg)throw Error('Hesap kurulu değil.');if(typeof b.current!=='string'||typeof b.next!=='string'||b.next.length<8||b.next.length>128)throw Error('Yeni şifre 8-128 karakter olmalı.');const old=await promisify(scrypt)(b.current,cfg.salt,64);if(!safeEqual(old.toString('hex'),cfg.hash))throw Error('Mevcut şifre hatalı.');const salt=randomBytes(16).toString('hex');const nh=(await promisify(scrypt)(b.next,salt,64)).toString('hex');db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run('auth','auth',JSON.stringify({username:cfg.username,salt,hash:nh}));db.prepare('DELETE FROM sessions WHERE token<>?').run(hash(cookie(req)));return res.json({ok:true})}if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json({...operations.status(),connection:connectionSummary(req)});if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey(),b.view==='unified'));
 if(b.action==='cloak')return res.json(cloakReport(dataDir,b.range));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json({...clickStats(),homeNames:panelHomeNames()});
 if(b.action==='sourceLocks'){
  const map={};

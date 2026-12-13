@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-type Health={at:string;status:'ok'|'warning'|'critical';cpu:number|null;memory:number|null;disk:number|null;diskFree:number|null;diskTotal:number|null;memoryTotal:number;dbBytes:number;dbOk:boolean;backup:{lastBackup:string|null;retentionDays:number;logAvailable:boolean};usage?:{logBytes:number|null;logFiles:number|null;support:number|null;pending:number|null;visitors:number|null;entries:number|null;referrals:number|null};warnings:string[]};
+type Health={at:string;status:'ok'|'warning'|'critical';cpu:number|null;memory:number|null;disk:number|null;diskFree:number|null;diskTotal:number|null;memoryTotal:number;dbBytes:number;dbOk:boolean;backup:{lastBackup:string|null;retentionDays:number;logAvailable:boolean};usage?:{logBytes:number|null;logFiles:number|null;support:number|null;pending:number|null;visitors:number|null;entries:number|null;referrals:number|null};connection?:{cloudflare:boolean;turkey:boolean;localTurkey:boolean};warnings:string[]};
 const count=(n:number|null)=>n==null?'—':n.toLocaleString('tr-TR');
 const size=(n:number|null)=>n===null?'—':n>0&&n<1024**2?Math.ceil(n/1024).toLocaleString('tr-TR')+' KB':n>=1024**3?(n/1024**3).toFixed(2)+' GB':(n/1024**2).toFixed(1)+' MB';
 const date=(s:string|null)=>s?new Date(s).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}):'Henüz yok';
@@ -15,6 +15,7 @@ export default function SystemHealth(){
  {data&&<><div className="visitor-metrics" aria-label="Sunucu kaynakları">{[['CPU',data.cpu],['RAM',data.memory],['Disk',data.disk]].map(([label,value])=><div className="visitor-metric" key={String(label)}><span>{label}</span><strong>{value===null?'—':'%'+value}</strong></div>)}</div>
  <p>Boş disk: <strong>{size(data.diskFree)}</strong> / {size(data.diskTotal)} · RAM: {size(data.memoryTotal)}</p>
  <p>Veritabanı: <strong>{data.dbOk?'Çalışıyor':'Kontrol gerekli'}</strong> · {size(data.dbBytes)}</p>
+ {data.connection&&<p>Bu panel bağlantısı · <strong>{data.connection.cloudflare?'Cloudflare üzerinden':'Doğrudan sunucu'}</strong> · {data.connection.turkey?'Türkiye algılandı':'Türkiye algılanmadı'} · Yerel Türkiye eşleşmesi {data.connection.localTurkey?'var':'yok'}</p>}
  {data.usage&&<details className="usage-breakdown">
   <summary>Depolama ayrıntıları</summary>
   <dl>{[
