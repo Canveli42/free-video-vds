@@ -1,0 +1,53 @@
+name: Verify site delivery before DNS changes
+on:
+  push:
+    branches: ['ops/delivery-check']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public TLS and HTTP for the existing website
+        shell: bash
+        run: |
+          set -u
+          host=freevideochatlive.com
+          origin=185.246.113.202
+          status=0
+          check() {
+            local label="$1" url="$2" addr="$3" expected="$4"
+            local response
+            local -a route=()
+            if [[ "$addr" != default ]]; then
+              route=(--resolve "$host:443:$addr" --resolve "www.$host:443:$addr" --resolve "$host:80:$addr" --resolve "www.$host:80:$addr")
+            fi
+            printf 'CHECK %s ' "$label"
+            if ! response=$(curl -sS -m 12 --connect-timeout 6 "${route[@]}" -A 'FreeVideo-Site-Health/1.0' -H 'Accept-Language: tr-TR,tr;q=0.9' -o page -D headers -w '%{http_code} ssl=%{ssl_verify_result} connect=%{time_connect} total=%{time_total}' "$url"); then
+              echo "failed: $response"
+              status=1
+              return
+            fi
+            echo "$response"
+            if ! [[ "$response" =~ ^($expected)\  ]]; then status=1; fi
+            grep -iE '^(location: https?://(www\.)?freevideochatlive\.com/|strict-transport-security:|content-encoding:|cache-control:|server:)' headers | cut -c1-130 || true
+            if [[ "$label" == *home* && "$response" == 200* ]]; then
+              if grep -q '<html lang="tr"' page && grep -q 'chat-home-flame-title' page; then echo "Turkish homepage OK"; else echo 'Unexpected page'; status=1; fi
+            fi
+          }
+          check origin-home "https://$host/" "$origin" 200
+          check origin-www "https://www.$host/" "$origin" '301|308'
+          check origin-http "http://$host/" "$origin" '301|308'
+          check origin-www-http "http://www.$host/" "$origin" '301|308'
+          check origin-panel "https://$host/casper" "$origin" 200
+          check origin-asset "https://$host/assets/client.js" "$origin" 200
+          check public-home "https://$host/" default 200
+          check edge-one-home "https://$host/" 188.114.96.7 200
+          check edge-two-home "https://$host/" 188.114.97.7 200
+          for name in "$host" "www.$host"; do
+            echo "Certificate $name"
+            timeout 12 openssl s_client -connect "$origin:443" -servername "$name" -verify_hostname "$name" -verify_return_error </dev/null 2>tls-status | openssl x509 -noout -subject -issuer -dates -ext subjectAltName || status=1
+            grep -i 'verify error' tls-status || true
+          done
+          exit "$status"
