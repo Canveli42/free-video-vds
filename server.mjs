@@ -34,7 +34,17 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const metaPixelHead=readFileSync(resolve('dist/meta-pixel-head.js'),'utf8');
 const browserFiles=['client.js','blog-client.js','admin-client.js'];
 const assetHash=name=>hash(readFileSync(resolve('dist',name))).slice(0,12);
-const assetVersions={css:assetHash('style.css'),scripts:Object.fromEntries(browserFiles.map(name=>[name,assetHash(name)]))};
+const assetVersions={
+  css:assetHash('style.css'),
+  js:hash(readFileSync(resolve('dist/client.js'))).slice(0,12),
+  blog:assetHash('blog-client.js'),
+  admin:assetHash('admin-client.js')
+};
+const scriptURLs={
+  public:`/assets/client.js?v=${assetVersions.js}`,
+  blog:`/assets/blog-client.js?v=${assetVersions.blog}`,
+  admin:`/assets/admin-client.js?v=${assetVersions.admin}`
+};
 let key=get('challenge-key');if(!key){key=randomBytes(32).toString('hex');put('challenge-key','private',key)}
 const sign=v=>createHmac('sha256',key).update(v).digest('hex');
 const safeEqual=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
@@ -200,7 +210,7 @@ function lastMod(path){
 app.get('/sitemap.xml',(req,res)=>{const base=publicOrigin||'http://'+req.headers.host;const body=pageUrls().map(p=>{const pri=p==='/'?'1.0':p.startsWith('/blog/')&&p!=='/blog/'?'0.7':p.startsWith('/blog')?'0.8':p.startsWith('/p/')?'0.6':'0.5';return `<url><loc>${esc(base+p)}</loc><lastmod>${lastMod(p)}</lastmod><priority>${pri}</priority></url>`}).join('');res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`)});
 function shell(req,res,input,meta){
   const props=preparePage(input);
-  const script=props.page==='admin'?'admin-client.js':props.blog?'blog-client.js':'client.js';
+  const script=props.page==='admin'?scriptURLs.admin:props.blog?scriptURLs.blog:scriptURLs.public;
   const base=publicOrigin||'http://'+req.headers.host;
   const canonical=base+meta.canonicalPath;
   const lang=meta.lang||'en';
@@ -209,7 +219,7 @@ function shell(req,res,input,meta){
   const pixel=props.page==='home'&&req.query.utm_source==='facebook'?'<script id="meta-pixel-head">'+metaPixelHead+'</script>':'';
   const ld=(meta.schemas||[]).map(s=>`<script type="application/ld+json">${JSON.stringify(s).replace(/</g,'\\u003c')}</script>`).join('');
   const alternates=meta.alternates?meta.alternates.map(a=>`<link rel="alternate" hreflang="${a.lang}" href="${esc(base+a.path)}">`).join(''):'';
-  res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${{en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'}[lang]}"><meta property="og:type" content="${meta.type||'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(socialImage)}">${meta.imageAlt?`<meta property="og:image:alt" content="${esc(meta.imageAlt)}"><meta name="twitter:image:alt" content="${esc(meta.imageAlt)}">`:``}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(socialImage)}"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="robots" content="${meta.noindex?'noindex,nofollow':'max-image-preview:large'}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}${pixel}</head><body><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="/assets/${script}?v=${assetVersions.scripts[script]}"></script></body></html>`);
+  res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${{en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'}[lang]}"><meta property="og:type" content="${meta.type||'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(socialImage)}">${meta.imageAlt?`<meta property="og:image:alt" content="${esc(meta.imageAlt)}"><meta name="twitter:image:alt" content="${esc(meta.imageAlt)}">`:``}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(socialImage)}"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="robots" content="${meta.noindex?'noindex,nofollow':'max-image-preview:large'}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}${pixel}</head><body><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="${script}"></script></body></html>`);
 }
 const profileView=publicProfile;
 app.get(['/p/:slug','/p/:slug/'],(req,res)=>{const p=bySlug(req.params.slug);if(!p||p.visible===false)return res.status(404).send('Profil bulunamadı.');let target;try{target=profileDestination(p.link)}catch{return res.status(404).send('Profil bağlantısı bulunamadı.')}if(!target)return res.status(404).send('Profil bağlantısı bulunamadı.');res.redirect(302,target)});
