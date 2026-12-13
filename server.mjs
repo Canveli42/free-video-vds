@@ -20,7 +20,7 @@ import {createSupportStore} from './lib/support-store.mjs';
 import {cities,cityBySlug,countryByCode,citiesOf,countries,cityName} from './lib/regions.mjs';
 import {bioFor,anonSlug,labelFor,nameFor,ageFor,pickRegion} from './lib/autofill.mjs';
 import {pageCopy,INTENTS} from './lib/page-copy.mjs';
-import {PUBLIC_LANGS as LANGS,isPublicLang,detectPublicLanguage,homePath,homeCanonical,homeCopy,blogPath,blogPagePath,topicLabel} from './lib/public-language.mjs';
+import {PUBLIC_LANGS as LANGS,isPublicLang,prefersTurkish,detectPublicLanguage,homePath,homeCanonical,homeCopy,blogPath,blogPagePath,topicLabel} from './lib/public-language.mjs';
 setupTraffic(db);
 setupMaintenance(db);
 setupUploadMaintenance(db);
@@ -45,10 +45,13 @@ app.use('/legal',express.static(resolve('public/legal'),{index:false,maxAge:'1h'
 setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'}]});
 const operations=createOperations({dataDir,db});
 const support=createSupportStore(db);
-function detectLang(req){return detectPublicLanguage(req.headers['accept-language']||'',req.headers.cookie||'');}
+function turkishVisitor(req) {
+  return prefersTurkish(req.get('Accept-Language'), req.get('CF-IPCountry'));
+}
+function detectLang(req){return turkishVisitor(req) ? 'tr' : detectPublicLanguage(req.headers['accept-language']||'');}
 const querySuffix=req=>req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'';
 app.get(['/mira','/mira/'],(req,res)=>res.redirect(301,'/en/'+querySuffix(req)));
-function negotiated(req,res){res.vary('Accept-Language');res.vary('Cookie');res.set('Cache-Control','private, no-store');return detectLang(req);}
+function negotiated(req,res){res.vary('Accept-Language');res.vary('CF-IPCountry');res.set('Cache-Control','private, no-store');return detectLang(req);}
 // IndexNow anahtar dosyası
 app.get('/f7c1a9e4b2d6538a0c5f4e7b9d1a3c60.txt', (req, res) => res.type('text/plain').send('f7c1a9e4b2d6538a0c5f4e7b9d1a3c60'));
 // Eski Wix URL'lerini yeni sayfalara taşı: indekslenmiş ölü bağlantılar 404 yerine 301 döner.
@@ -260,7 +263,9 @@ app.get(['/','/en/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page
   const isHome=path==='/'||path==='/en';
   let language='ur',page='home',blogPage=1,post,slug;
   if(isHome){
-    language='en';
+    language=turkishVisitor(req) ? 'tr' : 'en';
+    res.vary('Accept-Language');
+    res.vary('CF-IPCountry');
     res.set('Cache-Control','private, no-store');
   }else{
     const listing=/^\/blog(?:\/(en|tr))?(?:\/page\/(\d+))?$/.exec(path);
