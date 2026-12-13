@@ -33,11 +33,16 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const englishHome=await fetch(base+'/en/?utm_source=facebook',{redirect:'manual'});
  assert.equal(englishHome.status,200);
  assert.match(await englishHome.text(),/<html lang="en" dir="ltr"/);
- for(const headers of [{'accept-language':'tr-TR','cookie':'fv_language=tr'},{'accept-language':'ur-PK'},{'accept-language':'en-US'}]){
+ for(const [headers, expectedLanguage] of [
+   [{'accept-language':'tr-TR','cf-ipcountry':'DE','cookie':'fv_language=en'}, 'tr'],
+   [{'accept-language':'en-US','cf-ipcountry':'TR'}, 'tr'],
+   [{'accept-language':'ur-PK'}, 'en'],
+   [{'accept-language':'en-US'}, 'en'],
+ ]){
    const homepage=await fetch(base+'/?utm_source=facebook',{headers,redirect:'manual'});
    assert.equal(homepage.status,200);
    const html=await homepage.text();
-   assert.match(html,/<html lang="en" dir="ltr"/);
+   assert.match(html,new RegExp(`<html lang="${expectedLanguage}" dir="ltr"`));
    assert.doesNotMatch(html,/<h1[^>]*>Chat on WhatsApp|class="hero-subtitle"|<h2[^>]*>Chat profiles/i);
    assert.match(html,/<script id="meta-pixel-head">[\s\S]*?<\/script><\/head>/);
    assert.match(html,/chat-profile-grid/);
