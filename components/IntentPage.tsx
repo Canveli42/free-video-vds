@@ -3,7 +3,6 @@ import PublicProfiles, { type PublicCard, type PublicLanguage } from './PublicPr
 import { SupportLinks } from './SiteSupport';
 import { homePath, blogPath, homeCopy, topicLabel } from '../lib/public-language.mjs';
 import { languages } from '../lib/translations';
-import { postsForIntent } from '../lib/blog-links';
 
 type Copy = {
   h1: string; intro: string; stepsTitle: string; steps: string[];
@@ -13,11 +12,10 @@ type Copy = {
 
 const box: React.CSSProperties = { margin: '26px 0 0', maxWidth: 760 };
 
-export default function IntentPage({ intent, copy, profiles, lang }: { intent: string; copy: Copy; profiles: PublicCard[]; lang: PublicLanguage }) {
+export default function IntentPage({ guides = [], intent, copy, profiles, lang }: { intent: string; copy: Copy; profiles: PublicCard[]; guides?: {slug:string;title:string}[]; lang: PublicLanguage }) {
   const language = lang;
   const t = homeCopy[language];
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
-  const guides = postsForIntent(copy.h1).filter(post=>(post.language||'ur')===language);
 
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = dir; }, [language, dir]);
 

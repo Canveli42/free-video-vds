@@ -3,7 +3,6 @@ import PublicProfiles, { type PublicCard, type PublicLanguage } from './PublicPr
 import { SupportLinks } from './SiteSupport';
 import { homePath, blogPath, homeCopy, topicLabel } from '../lib/public-language.mjs';
 import { languages } from '../lib/translations';
-import { postsForCity } from '../lib/blog-links';
 
 
 type Copy = {
@@ -15,14 +14,13 @@ type Copy = {
 
 const box: React.CSSProperties = { margin: '26px 0 0', maxWidth: 760 };
 
-export default function RegionPage({ copy, city, profiles, siblings, lang }: {
+export default function RegionPage({ guides = [], copy, city, profiles, siblings, lang }: {
   copy: Copy; city: { slug: string; name: string; country: string; countryName: string };
-  profiles: PublicCard[]; siblings: { slug: string; name: string }[]; lang: PublicLanguage;
+  profiles: PublicCard[]; siblings: { slug: string; name: string }[]; guides?: {slug:string;title:string}[]; lang: PublicLanguage;
 }) {
   const language = lang;
   const t = homeCopy[language];
   const dir = languages.find(l => l.id === language)?.dir ?? 'ltr';
-  const guides = postsForCity(city.slug).filter(post=>(post.language||'ur')===language);
 
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = dir; }, [language, dir]);
 

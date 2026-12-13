@@ -1,17 +1,11 @@
-import { blogPosts, findBlogPost } from '../lib/blog';
+import type { blogPageData } from '../lib/blog-page';
 import { blogPath, blogPagePath } from '../lib/public-language.mjs';
-import { citiesForPost, intentsForPost, CITY_NAMES } from '../lib/blog-links';
 
 function blogImage(src: string, sizes: string) {
   return {src, srcSet: [480,800,1200].map(w => `${src.replace('-1200.webp', '-'+w+'.webp')} ${w}w`).join(', '), sizes};
 }
 
-type BlogMode = 'hidden' | 'preview' | 'listing' | 'article';
-
-export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: { mode: BlogMode; slug?: string; language?: 'ur' | 'en' | 'tr' | 'bn'; page?: number }) {
-  if (mode === 'hidden') return null;
-  const post = mode === 'article' ? findBlogPost(slug) : undefined;
-  const currentLanguage = post?.language || language;
+export default function BlogSection({mode,post,currentLanguage,pageCount,currentPage,posts,related,citySlugs,cityNames,intentTitles}: ReturnType<typeof blogPageData>) {
   const indexUrl = blogPath(currentLanguage);
   const labels = {
     en: {name:'English', title:'English blog', latest:'Latest guides', blog:'Blog', kicker:'Practical guides for everyday life', contents:'On this page', sources:'Sources and further reading', related:'Related guides', missing:'This article is not available', all:'View all articles', read:'Read the guide', breadcrumb:'Breadcrumb', cities:'City pages', intents:'Topic pages'},
@@ -21,18 +15,8 @@ export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: {
   };
   const t = labels[currentLanguage];
   const rtl = currentLanguage === 'ur';
-  const filteredPosts = blogPosts.filter(item => (item.language || 'ur') === currentLanguage);
-  const pageSize = 20;
-  const pageCount = Math.max(1, Math.ceil(filteredPosts.length / pageSize));
-  const currentPage = Math.min(Math.max(1, page), pageCount);
-  const posts = mode === 'preview' ? filteredPosts.slice(0, 3) : filteredPosts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const CardHeading = mode === 'listing' ? 'h2' : 'h3';
-  const ListingHeading = mode === 'listing' ? 'h1' : 'h2';
-  const currentIndex = filteredPosts.findIndex(item => item.slug === post?.slug);
-  const curatedRelated = (post?.relatedSlugs || []).map(findBlogPost).filter((item): item is NonNullable<typeof item> => !!item && (item.language || 'ur') === currentLanguage && item.slug !== post?.slug);
-  const related = curatedRelated.length ? curatedRelated : [...filteredPosts.slice(currentIndex + 1), ...filteredPosts.slice(0, currentIndex)].slice(0, 2);
-  const citySlugs = post && currentLanguage === 'ur' ? citiesForPost(post.slug) : [];
-  const intentTitles = post && currentLanguage === 'ur' ? intentsForPost(post.slug) : [];
+  const CardHeading = 'h2';
+  const ListingHeading = 'h1';
   const intentSlug = (title: string) => ({
     'بغیر رجسٹریشن ویڈیو چیٹ': 'without-registration', 'لڑکیوں سے ویڈیو چیٹ': 'ladies',
     'رات کی ویڈیو چیٹ': 'night', 'مفت ویڈیو چیٹ': 'free', 'بغیر ایپ ویڈیو چیٹ': 'no-app',
@@ -60,7 +44,7 @@ export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: {
           </figure>}
         </section>)}
         {!!post.sources?.length && <section className="blog-sources" aria-label={t.sources}><h2>{t.sources}</h2><ul>{post.sources.map(source => <li key={source.url}><a href={source.url}>{source.label}</a></li>)}</ul></section>}
-        {!!citySlugs.length && <section className="blog-sources"><h2>{t.cities}</h2><ul>{citySlugs.map(city => <li key={city}><a href={`/ur/bolge/${city}/`}>{CITY_NAMES[city] || city}</a></li>)}</ul></section>}
+        {!!citySlugs.length && <section className="blog-sources"><h2>{t.cities}</h2><ul>{citySlugs.map(city => <li key={city}><a href={`/ur/bolge/${city}/`}>{cityNames[city] || city}</a></li>)}</ul></section>}
         {!!intentTitles.length && <section className="blog-sources"><h2>{t.intents}</h2><ul>{intentTitles.map(title => { const s = intentSlug(title); return s ? <li key={title}><a href={`/ur/video-chat/${s}/`}>{title}</a></li> : null; })}</ul></section>}
         {!!related.length && <section className="blog-sources"><h2>{t.related}</h2><ul>{related.map(item => <li key={item.slug}><a href={`/blog/${item.slug}/`}>{item.title}</a></li>)}</ul></section>}
       </article>
@@ -70,7 +54,6 @@ export default function BlogSection({ mode, slug, language = 'ur', page = 1 }: {
     </> : <>
       <div className="blog-heading-row">
         <div><p className="blog-kicker">{t.kicker}</p><ListingHeading id="blog-heading">{t.blog}</ListingHeading></div>
-        {mode === 'preview' && <a className="blog-all-link" href={indexUrl}>{t.all}</a>}
       </div>
       <div className="blog-list">{posts.length === 0 && <p className="blog-excerpt">{({ur:'نئی تحریریں جلد یہاں شائع کی جائیں گی۔',en:'New articles will appear here soon.',tr:'Yeni yazılar yakında burada yayınlanacak.',bn:'নতুন লেখা শীঘ্রই প্রকাশিত হবে।'})[currentLanguage]}</p>}{posts.map(item => <article className="blog-card" key={item.slug}>
         {item.image && <a href={`/blog/${item.slug}/`} aria-label={item.title}><img className="blog-card-image" width={1200} height={675} {...blogImage(item.image, '(max-width: 600px) calc(100vw - 56px), (max-width: 900px) 44vw, 310px')} alt={item.imageAlt || item.title} loading="lazy" decoding="async"/></a>}

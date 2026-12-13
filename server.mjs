@@ -12,8 +12,8 @@ import {randomBytes,createHash,scrypt,timingSafeEqual,createHmac} from 'node:cry
 import {promisify} from 'node:util';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {db,get,put,gallery,publicGallery,publicProfile,dayKey,metrics,clickStats,dataDir,allProfiles,bySlug,byRegion,regionCounts,backfillProfiles} from './storage.mjs';
-import {render,findBlogPost,blogPosts,profileDestination} from './dist/render.mjs';
+import {db,get,put,gallery,publicGallery,publicProfile,dayKey,metrics,clickStats,dataDir,allProfiles,bySlug,byRegion,backfillProfiles} from './storage.mjs';
+import {render,preparePage,findBlogPost,blogPosts,profileDestination} from './dist/render.mjs';
 import {findMiraProfile} from './lib/home-profile.mjs';
 import {supportCopy,supportPath} from './lib/support-copy.mjs';
 import {createSupportStore} from './lib/support-store.mjs';
@@ -32,7 +32,9 @@ if(process.env.NODE_ENV==='production'&&!publicOrigin)throw Error('PUBLIC_ORIGIN
 const uploadDir=resolve(dataDir,'uploads');mkdirSync(uploadDir,{recursive:true});
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const metaPixelHead=readFileSync(resolve('dist/meta-pixel-head.js'),'utf8');
-const assetVersions={css:hash(readFileSync(resolve('dist/style.css'))).slice(0,12),js:hash(readFileSync(resolve('dist/client.js'))).slice(0,12)};
+const browserFiles=['client.js','blog-client.js','admin-client.js'];
+const assetHash=name=>hash(readFileSync(resolve('dist',name))).slice(0,12);
+const assetVersions={css:assetHash('style.css'),scripts:Object.fromEntries(browserFiles.map(name=>[name,assetHash(name)]))};
 let key=get('challenge-key');if(!key){key=randomBytes(32).toString('hex');put('challenge-key','private',key)}
 const sign=v=>createHmac('sha256',key).update(v).digest('hex');
 const safeEqual=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
@@ -196,7 +198,9 @@ function lastMod(path){
   return (post?.publishedAt||dayKey()).slice(0,10);
 }
 app.get('/sitemap.xml',(req,res)=>{const base=publicOrigin||'http://'+req.headers.host;const body=pageUrls().map(p=>{const pri=p==='/'?'1.0':p.startsWith('/blog/')&&p!=='/blog/'?'0.7':p.startsWith('/blog')?'0.8':p.startsWith('/p/')?'0.6':'0.5';return `<url><loc>${esc(base+p)}</loc><lastmod>${lastMod(p)}</lastmod><priority>${pri}</priority></url>`}).join('');res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`)});
-function shell(req,res,props,meta){
+function shell(req,res,input,meta){
+  const props=preparePage(input);
+  const script=props.page==='admin'?'admin-client.js':props.blog?'blog-client.js':'client.js';
   const base=publicOrigin||'http://'+req.headers.host;
   const canonical=base+meta.canonicalPath;
   const lang=meta.lang||'en';
@@ -205,7 +209,7 @@ function shell(req,res,props,meta){
   const pixel=props.page==='home'&&req.query.utm_source==='facebook'?'<script id="meta-pixel-head">'+metaPixelHead+'</script>':'';
   const ld=(meta.schemas||[]).map(s=>`<script type="application/ld+json">${JSON.stringify(s).replace(/</g,'\\u003c')}</script>`).join('');
   const alternates=meta.alternates?meta.alternates.map(a=>`<link rel="alternate" hreflang="${a.lang}" href="${esc(base+a.path)}">`).join(''):'';
-  res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${{en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'}[lang]}"><meta property="og:type" content="${meta.type||'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(socialImage)}">${meta.imageAlt?`<meta property="og:image:alt" content="${esc(meta.imageAlt)}"><meta name="twitter:image:alt" content="${esc(meta.imageAlt)}">`:``}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(socialImage)}"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="robots" content="${meta.noindex?'noindex,nofollow':'max-image-preview:large'}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}${pixel}</head><body><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="/assets/client.js?v=${assetVersions.js}"></script></body></html>`);
+  res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ur'?'rtl':'ltr'}"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1" sizes="180x180"><meta name="theme-color" content="#111318"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:locale" content="${{en:'en_US',ur:'ur_PK',tr:'tr_TR',bn:'bn_BD'}[lang]}"><meta property="og:type" content="${meta.type||'website'}"><meta property="og:site_name" content="Free Video Chat Live"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(socialImage)}">${meta.imageAlt?`<meta property="og:image:alt" content="${esc(meta.imageAlt)}"><meta name="twitter:image:alt" content="${esc(meta.imageAlt)}">`:``}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(socialImage)}"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="robots" content="${meta.noindex?'noindex,nofollow':'max-image-preview:large'}"><link rel="stylesheet" href="/assets/style.css?v=${assetVersions.css}">${ld}${alternates}${pixel}</head><body><div id="app">${render(props)}</div><script id="initial-data" type="application/json">${serialized}</script><script type="module" src="/assets/${script}?v=${assetVersions.scripts[script]}"></script></body></html>`);
 }
 const profileView=publicProfile;
 app.get(['/p/:slug','/p/:slug/'],(req,res)=>{const p=bySlug(req.params.slug);if(!p||p.visible===false)return res.status(404).send('Profil bulunamadı.');let target;try{target=profileDestination(p.link)}catch{return res.status(404).send('Profil bağlantısı bulunamadı.')}if(!target)return res.status(404).send('Profil bağlantısı bulunamadı.');res.redirect(302,target)});
@@ -218,7 +222,11 @@ function contentPage(kind,slug,lang){
   if(kind==='ulke'){
     const c=countryByCode(slug);if(!c)return null;
     const copy=pageCopy('country',lang,{country:c.name[lang]});
-    return {kind:'country',copy,payload:{country:{code:c.code,name:c.name[lang]},cities:citiesOf(c.code).map(x=>({slug:x.slug,name:cityName(x,lang),count:regionCounts()[x.slug]})),profiles:allProfiles().filter(p=>citiesOf(c.code).some(x=>x.slug===p.region)&&p.visible!==false).map(profileView)}};
+    const countryCities=citiesOf(c.code);
+    const counts=new Map(countryCities.map(city=>[city.slug,0]));
+    const profiles=allProfiles().filter(p=>p.visible!==false&&counts.has(p.region));
+    for(const p of profiles)counts.set(p.region,counts.get(p.region)+1);
+    return {kind:'country',copy,payload:{country:{code:c.code,name:c.name[lang]},cities:countryCities.map(x=>({slug:x.slug,name:cityName(x,lang),count:counts.get(x.slug)})),profiles:profiles.map(profileView)}};
   }
   if(INTENTS.includes(slug)){
     const copy=pageCopy('intent',lang,{slug});
@@ -239,7 +247,7 @@ function renderContent(kind,slug,req,res,forced){
   const crumbs=[{'@type':'ListItem',position:1,name:homeCopy[lang].home,item:base+homeCanonical(lang)}];
   if(built.kind==='region')crumbs.push({'@type':'ListItem',position:2,name:built.payload.city.countryName,item:base+'/'+lang+'/video-chat/'+built.payload.city.country+'/'});
   crumbs.push({'@type':'ListItem',position:crumbs.length+1,name:built.copy.h1,item:base+pathFor(lang)});
-  shell(req,res,{page:built.kind,initial:publicGallery(),lang,...built.payload,copy:built.copy},{lang,title:built.copy.title,description:built.copy.description,canonicalPath:pathFor(lang),type:'website',alternates:[...LANGS.map(l=>({lang:l,path:pathFor(l)})),{lang:'x-default',path:pathFor('en')}],schemas:[{'@context':'https://schema.org','@type':built.kind==='region'?'Place':'CollectionPage',name:built.copy.title,description:built.copy.description,url:base+pathFor(lang)},faqSchema(built.copy),{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs}]});
+  shell(req,res,{page:built.kind,lang,...built.payload,copy:built.copy},{lang,title:built.copy.title,description:built.copy.description,canonicalPath:pathFor(lang),type:'website',alternates:[...LANGS.map(l=>({lang:l,path:pathFor(l)})),{lang:'x-default',path:pathFor('en')}],schemas:[{'@context':'https://schema.org','@type':built.kind==='region'?'Place':'CollectionPage',name:built.copy.title,description:built.copy.description,url:base+pathFor(lang)},faqSchema(built.copy),{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs}]});
 }
 app.get(['/:lang/help', '/:lang/help/'], (req, res) => {
   const { lang } = req.params;
@@ -325,7 +333,7 @@ setInterval(maintainHistory,600000).unref();
 let uploadCleanupTask=null;
 function maintainUploads(){
  if(uploadCleanupTask)return uploadCleanupTask;
- uploadCleanupTask=(async()=>{try{const extra=[blogPosts,...['dist/render.mjs','dist/client.js','dist/style.css','server.mjs'].map(p=>readFileSync(resolve(p),'utf8'))];console.log('Upload maintenance',JSON.stringify(await cleanUploads({db,dataDir,extra})))}catch(e){console.error('Upload maintenance skipped',e.message)}})().finally(()=>{uploadCleanupTask=null});
+ uploadCleanupTask=(async()=>{try{const extra=[blogPosts,...['dist/render.mjs',...browserFiles.map(name=>'dist/'+name),'dist/style.css','server.mjs'].map(p=>readFileSync(resolve(p),'utf8'))];console.log('Upload maintenance',JSON.stringify(await cleanUploads({db,dataDir,extra})))}catch(e){console.error('Upload maintenance skipped',e.message)}})().finally(()=>{uploadCleanupTask=null});
  return uploadCleanupTask;
 }
 setTimeout(maintainUploads,60000).unref();

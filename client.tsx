@@ -17,4 +17,8 @@ document.addEventListener('auxclick', event => {
   if (event.button === 1) identifyContactOpen(event);
 }, true);
 
-hydrateRoot(document.getElementById('app')!,<App {...JSON.parse(document.getElementById('initial-data')!.textContent!)}/>);
+export function hydrate(BlogSection?:typeof import('./components/BlogSection').default){
+  const props=JSON.parse(document.getElementById('initial-data')!.textContent!);
+  const blogContent=BlogSection && props.blog ? <BlogSection {...props.blog}/> : null;
+  hydrateRoot(document.getElementById('app')!,<App {...props} blogContent={blogContent}/>);
+}

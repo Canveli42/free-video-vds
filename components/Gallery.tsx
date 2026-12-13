@@ -3,13 +3,13 @@ import { imgAttrs } from '../wix/media';
 import { SHUFFLE_INTERVAL } from '../lib/shuffle';
 import { languages, languageCopy, siteUi } from '../lib/translations';
 import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
-import BlogSection from './BlogSection';
+import type { ReactNode } from 'react';
 import { supportCopy } from '../lib/support-copy.mjs';
 import PublicProfiles, { destination, type PublicLanguage } from './PublicProfiles';
 import { SupportLinks } from './SiteSupport';
 export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
 export type GalleryData = { settings: { title: string; subtitle: string; pageTitle: string; backgroundColor: string; textColor: string; frameColor: string; useClick: boolean; adImage: string; adImageRatio: number; adLink: string }; profiles: Profile[] };
-export default function Gallery({ initial, initialError, blogMode = 'hidden', blogSlug, blogLanguage = 'ur', blogPage = 1, renderedAt }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogSlug?: string; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn'; blogPage?: number; renderedAt?: number }) {
+export default function Gallery({ initial, initialError, blogMode = 'hidden', blogContent, blogLanguage = 'ur', renderedAt }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogContent?: ReactNode; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn'; renderedAt?: number }) {
   const [data, setData] = useState(initial);
   const [slot, setSlot] = useState<number | null>(renderedAt === undefined ? null : Math.floor(renderedAt / SHUFFLE_INTERVAL));
   const [error, setError] = useState(initialError);
@@ -92,7 +92,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       </>}
     </main> : <>
       {data && <PublicProfiles cards={cards} language={language} />}
-      <BlogSection mode={blogMode} slug={blogSlug} language={blogLanguage} page={blogPage}/>
+      {blogContent}
       <section className="reader-note" aria-labelledby="reader-note-title">
         <h2 id="reader-note-title">{copy.pleaseRead}</h2>
         <p>{copy.note}</p>
