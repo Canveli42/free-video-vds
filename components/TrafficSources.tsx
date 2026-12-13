@@ -1,7 +1,8 @@
+import CampaignStats, {type CampaignReport} from './CampaignStats';
 import {useEffect,useState} from 'react';
 
 type Row={key:string;label:string;visitors:number|null;entries:number;clicks:number|null};
-type Report={start:string;end:string;detailStartedAt:string;entriesStartedAt:string;total:number;returning:number;entries:number;repeatEntries:number;clicks:number;rows:Row[]};
+type Report={campaign?:CampaignReport;start:string;end:string;detailStartedAt:string;entriesStartedAt:string;total:number;returning:number;entries:number;repeatEntries:number;clicks:number;rows:Row[]};
 const number=(value:number|null)=>value==null?'—':value.toLocaleString('tr-TR');
 const dayText=(day:string)=>new Date(day+'T12:00:00Z').toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Istanbul'});
 const localDay=(date:string)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date(date));
@@ -24,6 +25,7 @@ function TrackingLink(){
 }
 
 export default function TrafficSources(){
+ const [version,setVersion]=useState(0);
  const [range,setRange]=useState('today'),[data,setData]=useState<Report|null>(null),[error,setError]=useState('');
  const [search,setSearch]=useState(''),[sort,setSort]=useState<'visitors'|'entries'|'clicks'>('entries');
  useEffect(()=>{
@@ -46,7 +48,7 @@ export default function TrafficSources(){
    const timer=window.setInterval(refresh,30000);
    document.addEventListener('visibilitychange',refresh);
    return()=>{stopped=true;controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh)};
- },[range]);
+ },[range,version]);
  const term=normalize(search.trim());
  const rows=(data?.rows||[]).filter(r=>normalize(r.label).includes(term))
    .sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b.entries-a.entries);
@@ -69,6 +71,7 @@ export default function TrafficSources(){
     <div><span>Tekrar giriş</span><strong>{number(data.repeatEntries)}</strong><small>{number(data.returning)} {weekly?'tarayıcı-gün':'tarayıcı'}</small></div>
     <div><span>İletişim tıklaması</span><strong>{number(data.clicks)}</strong></div>
    </div>
+   {data.campaign&&<CampaignStats report={data.campaign} onSave={()=>setVersion(v=>v+1)}/>}
    <div className="ref-controls">
     <input type="search" aria-label="Kaynak ara" placeholder="Site veya kaynak ara" value={search} onChange={e=>setSearch(e.target.value)}/>
     <select aria-label="Sıralama" value={sort} onChange={e=>setSort(e.target.value as typeof sort)}>

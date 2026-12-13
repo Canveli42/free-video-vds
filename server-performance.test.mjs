@@ -155,6 +155,18 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  for(const route of ['/ur/video-chat/pk/','/ur/bolge/karachi/','/chat-region.svg'])assert.equal((await fetch(base+route)).status,200,route);
  const report=await(await post('/api/casper/manage',{action:'trafficSources',range:'today'},cookie)).json();assert.equal(report.total,1);assert.equal(report.rows[0].source,'google');
  assert.equal((await(await post('/api/casper/manage',{action:'metrics'},cookie)).json()).today,1);
+ const tagged={...visit,entryId:'22222222-2222-4222-8222-222222222222',acquisition:{source:'messenger_damla'}};
+ for(let i=0;i<2;i++)assert.equal((await post('/api/visitor',tagged)).status,200);
+ const openUrl=base+'/api/profile-contact/whatsapp-test-1?open=33333333-3333-4333-8333-333333333333&entry='+tagged.entryId;
+ for(let i=0;i<2;i++)assert.equal((await fetch(openUrl,{redirect:'manual'})).status,302);
+ const spend={action:'saveMessengerSpend',day,kurus:200,conversations:4};
+ assert.equal((await post('/api/casper/manage',spend)).status,401);
+ assert.equal((await post('/api/casper/manage',{...spend,kurus:-1},cookie)).status,400);
+ assert.equal((await post('/api/casper/manage',spend,cookie)).status,200);
+ const daily=await(await post('/api/casper/manage',{action:'trafficSources',view:'unified',range:'today'},cookie)).json();
+ const mrow=daily.campaign.days[0];
+ assert.equal(daily.total,1);assert.equal(mrow.cost,2);assert.equal(mrow.ratio,25);
+ assert.deepEqual([mrow.messenger.visitors,mrow.messenger.entries,mrow.messenger.clickers,mrow.messenger.clicks],[1,1,1,1]);
  const photo=await sharp({create:{width:12,height:12,channels:3,background:'red'}}).png().toBuffer();let urls=[];
  for(let i=0;i<2;i++){const form=new FormData();form.set('photo',new Blob([photo],{type:'image/png'}),'a.png');const response=await fetch(base+'/api/casper/upload',{method:'POST',headers:{origin:base,cookie},body:form});assert.equal(response.status,200);urls.push((await response.json()).url)}
  assert.equal(urls[0],urls[1]);assert.equal(readdirSync(dir+'/uploads').length,1);assert.equal((await fetch(base+urls[0])).status,200);

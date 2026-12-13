@@ -1,8 +1,10 @@
 import {build} from 'esbuild';
+import {buildMessengerCountry} from './scripts/build-messenger-country.mjs';
 import sharp from 'sharp';
 import {gzipSync} from 'node:zlib';
 import {mkdir,copyFile,readFile,writeFile} from 'node:fs/promises';
 await mkdir('dist/pool/t',{recursive:true});
+await buildMessengerCountry();
 // The deployment preserves the live photo pool. Bundle this replacement with the site assets.
 await copyFile('pool-seed/p-66.jpg','dist/pool/p-66.jpg');
 const card66 = await sharp('pool-seed/p-66.jpg').rotate().resize({width:289,withoutEnlargement:true})
@@ -31,5 +33,5 @@ await build({
  outfile:'dist/meta-pixel-head.js',bundle:true,minify:true,format:'iife',platform:'browser',
 });
 await build({entryPoints:['render.tsx'],outfile:'dist/render.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic'});
-let css=await readFile('style.css','utf8');css=css.replace('@import "tailwindcss";','').replace('@theme{',':root{');await writeFile('dist/style.css',css);
+let css=await readFile('style.css','utf8');css=css.replace('@import "tailwindcss";','').replace('@theme{',':root{');css+='\n'+await readFile('components/CampaignStats.css','utf8');await writeFile('dist/style.css',css);
 console.log('Client, SSR ve CSS hazır.');

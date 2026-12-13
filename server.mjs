@@ -1,6 +1,9 @@
 import {schedulePhotoRotation} from './sources/photo-schedule.mjs';
 import {setupUploadMaintenance,cleanUploads,protectUpload} from './upload-maintenance.mjs';
 import {setupMaintenance,compactHistory,compactProfileMetrics} from './maintenance.mjs';
+import {messengerCountry} from './lib/messenger-country.mjs';
+import {compactMessenger} from './messenger.mjs';
+import {campaignStats,saveCampaignSpend} from './campaign-stats.mjs';
 import {setupTraffic,recordSource,sourceReport,contactSource} from './traffic.mjs';
 import {setupCloak,cloakReport} from './cloak.mjs';
 import express from 'express';
@@ -125,7 +128,7 @@ app.post('/api/visitor',origin,(req,res)=>{
  if(!validId(id)||(entryId!==undefined&&!validId(entryId)))return res.status(400).json({error:'Kimlik geçersiz.'});
  const day=dayKey(),now=Date.now();
  db.prepare('INSERT INTO visitors(id,day,last_seen) VALUES(?,?,?) ON CONFLICT(id,day) DO UPDATE SET last_seen=excluded.last_seen').run(id,day,now);
- if(acquisition||entryId)recordSource(db,id,day,acquisition,now,entryId);
+ if(acquisition||entryId)recordSource(db,id,day,acquisition,now,entryId,entryId?messengerCountry(req.ip):undefined);
  res.json({ok:true});
 });
 const incrementContact = db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,1) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+1');
@@ -169,7 +172,17 @@ try{const {username,password,botToken,botAnswer,website}=req.body;if(typeof pass
 app.post('/api/casper/logout',origin,(req,res)=>{db.prepare('DELETE FROM sessions WHERE token=?').run(hash(cookie(req)));res.clearCookie('cas_admin',{path:'/'});res.json({ok:true})});
 const string=(v,max=200)=>{if(typeof v!=='string'||v.length>max)throw Error('Alan uzunluğunu kontrol edin.');return v.trim()};
 const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');if(v.startsWith('/uploads/'))protectUpload(db,v);return v};
-app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body;if(b.action==='events'){db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-604800000);const rows=db.prepare("SELECT c.id,c.escort_id,c.kind,c.detail,c.created_at,p.name FROM source_changes c LEFT JOIN source_profiles p ON p.escort_id=c.escort_id ORDER BY c.created_at DESC LIMIT 400").all();const last=db.prepare("SELECT value FROM source_config WHERE key='last_run'").get()?.value||null;return res.json({events:rows,last})}if(b.action==='clearEvents'){db.prepare('DELETE FROM source_changes').run();return res.json({ok:true})}if(b.action==='password'){const cfg=get('auth');if(!cfg)throw Error('Hesap kurulu değil.');if(typeof b.current!=='string'||typeof b.next!=='string'||b.next.length<8||b.next.length>128)throw Error('Yeni şifre 8-128 karakter olmalı.');const old=await promisify(scrypt)(b.current,cfg.salt,64);if(!safeEqual(old.toString('hex'),cfg.hash))throw Error('Mevcut şifre hatalı.');const salt=randomBytes(16).toString('hex');const nh=(await promisify(scrypt)(b.next,salt,64)).toString('hex');db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run('auth','auth',JSON.stringify({username:cfg.username,salt,hash:nh}));db.prepare('DELETE FROM sessions WHERE token<>?').run(hash(cookie(req)));return res.json({ok:true})}if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json({...operations.status(),connection:connectionSummary(req)});if(b.action==='trafficSources')return res.json(sourceReport(db,b.range,dayKey(),b.view==='unified'));
+app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body;if(b.action==='events'){db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-604800000);const rows=db.prepare("SELECT c.id,c.escort_id,c.kind,c.detail,c.created_at,p.name FROM source_changes c LEFT JOIN source_profiles p ON p.escort_id=c.escort_id ORDER BY c.created_at DESC LIMIT 400").all();const last=db.prepare("SELECT value FROM source_config WHERE key='last_run'").get()?.value||null;return res.json({events:rows,last})}if(b.action==='clearEvents'){db.prepare('DELETE FROM source_changes').run();return res.json({ok:true})}if(b.action==='password'){const cfg=get('auth');if(!cfg)throw Error('Hesap kurulu değil.');if(typeof b.current!=='string'||typeof b.next!=='string'||b.next.length<8||b.next.length>128)throw Error('Yeni şifre 8-128 karakter olmalı.');const old=await promisify(scrypt)(b.current,cfg.salt,64);if(!safeEqual(old.toString('hex'),cfg.hash))throw Error('Mevcut şifre hatalı.');const salt=randomBytes(16).toString('hex');const nh=(await promisify(scrypt)(b.next,salt,64)).toString('hex');db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run('auth','auth',JSON.stringify({username:cfg.username,salt,hash:nh}));db.prepare('DELETE FROM sessions WHERE token<>?').run(hash(cookie(req)));return res.json({ok:true})}if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json({...operations.status(),connection:connectionSummary(req)});if(b.action==='saveMessengerSpend'){
+  const result=saveCampaignSpend(db,b,dayKey());
+  if(!result)return res.status(400).json({error:'Tarih, harcama veya konuşma sayısını kontrol et.'});
+  return res.json({ok:true});
+ }
+ if(b.action==='trafficSources'){
+  const today=dayKey(), unified=b.view==='unified';
+  const report=sourceReport(db,b.range,today,unified);
+  if(unified)report.campaign=campaignStats(db,report.start,report.end,today);
+  return res.json(report);
+ }
 if(b.action==='cloak')return res.json(cloakReport(dataDir,b.range));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json({...clickStats(),homeNames:panelHomeNames()});
 if(b.action==='sourceLocks'){
  const map={};
@@ -340,6 +353,7 @@ function maintainHistory(){try{
  const today=dayKey();
  db.prepare("DELETE FROM referral_daily WHERE day < date(?, '-6 days')").run(today);
  const history=compactHistory(db,today);
+ compactMessenger(db,today);
  const profiles=compactProfileMetrics(db,today);
  if(history.visitors||history.sources||profiles.clicks||profiles.views)console.log('History maintenance',JSON.stringify({history,profiles}));
 }catch(e){console.error('History maintenance failed',e.message)}}

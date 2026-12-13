@@ -1,3 +1,5 @@
+import {setupMessenger,recordMessengerEntry,recordMessengerClick} from './messenger.mjs';
+import {setupCampaignStats} from './campaign-stats.mjs';
 // Keep legacy first-touch groups separate from per-entry attribution.
 function siteName(raw){
  const host=raw.toLowerCase().replace(/^www\./,'').replace(/\.$/,'');
@@ -20,9 +22,11 @@ export function entrySource(input){
 }
 export function contactSource(db,day,token){
  const row=typeof token==='string' && /^[0-9a-f-]{36}$/i.test(token)
-   ? db.prepare('SELECT origin_key FROM traffic_entries WHERE day=? AND entry_id=? LIMIT 1').get(day,token) : null;
+   ? db.prepare('SELECT origin_key,id FROM traffic_entries WHERE day=? AND entry_id=? LIMIT 1').get(day,token) : null;
  db.prepare(`INSERT INTO referral_daily(day,origin_key,clicks) VALUES(?,?,1)
    ON CONFLICT(day,origin_key) DO UPDATE SET clicks=clicks+1`).run(day,row?.origin_key||'unmatched');
+ if(row)recordMessengerClick(db,day,row.id,'site');
+ if(row?.origin_key==='messenger')recordMessengerClick(db,day,row.id);
 }
 function details(db,start,end,unified=false){
  const grouped=`SELECT origin_key AS key, SUM(visitors) AS visitors, SUM(entries) AS entries,
@@ -37,7 +41,7 @@ function details(db,start,end,unified=false){
    r.key.startsWith('tag:')?'Etiket · '+r.key.slice(4):
    r.key.startsWith('web:')?r.key.slice(4):sourceLabels[r.key]||'Diğer'}));
 }
-export const sourceLabels = {google:'Google arama',google_ads:'Google reklam',facebook:'Facebook organik / etiketsiz',facebook_ads:'Facebook reklam',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',bing:'Bing arama',yandex:'Yandex arama',whatsapp:'WhatsApp',telegram:'Telegram',campaign:'Diğer kampanyalar',referral:'Diğer siteler',direct:'Doğrudan / bilinmeyen'};
+export const sourceLabels = {messenger:'Messenger · Damla',google:'Google arama',google_ads:'Google reklam',facebook:'Facebook organik / etiketsiz',facebook_ads:'Facebook reklam',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',bing:'Bing arama',yandex:'Yandex arama',whatsapp:'WhatsApp',telegram:'Telegram',campaign:'Diğer kampanyalar',referral:'Diğer siteler',direct:'Doğrudan / bilinmeyen'};
 const clean=v=>typeof v==='string'?v.slice(0,256).trim().toLowerCase():'';
 const paidSocialMedium=v=>/^(cpc|ppc|cpm|cpv|paid|paid_social|paidsocial|paid-social|social_paid|social_cpc|display)$/.test(v);
 export function classifySource(input={}) {
@@ -45,6 +49,7 @@ export function classifySource(input={}) {
   const src=clean(input.source),medium=clean(input.medium);
   if(input.googleAd===true)return 'google_ads';
   if(src){
+    if(src==='messenger_damla')return 'messenger';
     if(['google','googleads','adwords'].includes(src))return /^(cpc|ppc|paid|paidsearch|paid_search|display)$/.test(medium)||src!=='google'?'google_ads':'google';
     const aliases={fb:'facebook',ig:'instagram',yt:'youtube',wa:'whatsapp',tg:'telegram'};
     const key=aliases[src]||src;
@@ -60,7 +65,10 @@ export function classifySource(input={}) {
   for(const [key,domains] of Object.entries({facebook:['facebook.com','fb.com'],instagram:['instagram.com'],tiktok:['tiktok.com'],youtube:['youtube.com','youtu.be'],bing:['bing.com'],yandex:['yandex.com','yandex.ru','yandex.com.tr'],whatsapp:['whatsapp.com','wa.me'],telegram:['telegram.org','t.me']}))if(domains.some(domain))return key==='facebook'&&paidSocialMedium(medium)?'facebook_ads':key;
   return 'referral';
 }
-export function setupTraffic(db){db.exec(`CREATE TABLE IF NOT EXISTS traffic_sources(id TEXT NOT NULL,day TEXT NOT NULL,source TEXT NOT NULL,first_seen INTEGER NOT NULL,PRIMARY KEY(id,day)); CREATE INDEX IF NOT EXISTS traffic_sources_day ON traffic_sources(day); CREATE TABLE IF NOT EXISTS source_daily_archive(day TEXT NOT NULL,source TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,source)); CREATE TABLE IF NOT EXISTS traffic_meta(key TEXT PRIMARY KEY,value INTEGER NOT NULL);`);db.prepare("INSERT OR IGNORE INTO traffic_meta VALUES('started',?)").run(Date.now());
+export function setupTraffic(db){
+ setupMessenger(db);
+ setupCampaignStats(db);
+ db.exec(`CREATE TABLE IF NOT EXISTS traffic_sources(id TEXT NOT NULL,day TEXT NOT NULL,source TEXT NOT NULL,first_seen INTEGER NOT NULL,PRIMARY KEY(id,day)); CREATE INDEX IF NOT EXISTS traffic_sources_day ON traffic_sources(day); CREATE TABLE IF NOT EXISTS source_daily_archive(day TEXT NOT NULL,source TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,source)); CREATE TABLE IF NOT EXISTS traffic_meta(key TEXT PRIMARY KEY,value INTEGER NOT NULL);`);db.prepare("INSERT OR IGNORE INTO traffic_meta VALUES('started',?)").run(Date.now());
  db.exec(`CREATE TABLE IF NOT EXISTS traffic_entries(
    day TEXT NOT NULL,id TEXT NOT NULL,entry_id TEXT NOT NULL,PRIMARY KEY(day,id,entry_id)
  );`);
@@ -78,7 +86,7 @@ export function setupTraffic(db){db.exec(`CREATE TABLE IF NOT EXISTS traffic_sou
  }
  db.prepare("INSERT OR IGNORE INTO traffic_meta VALUES('entries_started',?)").run(Date.now());
 }
-export function recordSource(db,id,day,input,now=Date.now(),entryId){
+export function recordSource(db,id,day,input,now=Date.now(),entryId,country){
  const insertSource=()=>db.prepare('INSERT OR IGNORE INTO traffic_sources(id,day,source,first_seen) VALUES(?,?,?,?)').run(id,day,classifySource(input),now);
  if(!entryId){insertSource();return}
  db.exec('BEGIN IMMEDIATE');
@@ -87,6 +95,8 @@ export function recordSource(db,id,day,input,now=Date.now(),entryId){
   const key=entrySource(input);
   const added=db.prepare('INSERT OR IGNORE INTO traffic_entries(day,id,entry_id,origin_key) VALUES(?,?,?,?)').run(day,id,entryId,key);
   if(added.changes){
+    recordMessengerEntry(db,day,id,country,'site');
+    if(key==='messenger')recordMessengerEntry(db,day,id,country);
     const seen=db.prepare('SELECT 1 FROM traffic_entries WHERE day=? AND id=? AND origin_key=? AND entry_id<>? LIMIT 1').get(day,id,key,entryId);
     db.prepare(`INSERT INTO referral_daily(day,origin_key,visitors,entries) VALUES(?,?,?,1)
       ON CONFLICT(day,origin_key) DO UPDATE SET visitors=visitors+excluded.visitors,entries=entries+1`).run(day,key,seen?0:1);
