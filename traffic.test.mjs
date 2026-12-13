@@ -45,3 +45,25 @@ test('repeat entries ignore heartbeat retries and retain their daily totals afte
  assert.deepEqual(sourceReport(db,'7d',today),report);
  db.close();
 });
+
+test('per-entry domains, tags, click matching, retries and daily reset',async()=>{
+ const {contactSource,entrySource}=await import('./traffic.mjs');
+ const db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE traffic_entries(day TEXT,id TEXT,entry_id TEXT,PRIMARY KEY(day,id,entry_id))');
+ setupTraffic(db);setupTraffic(db);
+ const day='2026-12-13',e='a'.repeat(36),f='b'.repeat(36);
+ const site={referrer:'https://www.erosquares.com/path?q=secret'};
+ for(const token of [e,e,f])recordSource(db,'v',day,site,1,token);
+ recordSource(db,'v',day,{source:'erosquares_ig'},2,'c'.repeat(36));
+ contactSource(db,day,e);contactSource(db,day,e);contactSource(db,day,null);
+ const report=sourceReport(db,'today',day);
+ assert.equal(report.total,1);
+ assert.deepEqual(report.details.map(x=>[x.label,x.visitors,x.entries,x.clicks]),[
+  ['erosquares.com',1,2,2],['Etiket · erosquares_ig',1,1,0],['Eşleşmeyen tıklama',0,0,1]]);
+ assert.equal(entrySource({referrer:'https://toplist94.tr.gg/?out=77'}),'web:toplist94.tr.gg');
+ assert.equal(entrySource({source:'bad@email.com'}),'campaign');
+ assert.equal(entrySource({referrer:'https://freevideochatlive.com/'}),'direct');
+ assert.equal(entrySource({referrer:'https://127.0.0.1/'}),'referral');
+ assert.equal(sourceReport(db,'yesterday',day).details.length,0);
+ db.close();
+});

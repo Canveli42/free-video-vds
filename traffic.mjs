@@ -1,4 +1,37 @@
-// Store a fixed source category, never complete referrer URLs or campaign identifiers.
+// Keep legacy first-touch groups separate from per-entry attribution.
+function siteName(raw){
+ const host=raw.toLowerCase().replace(/^www\./,'').replace(/\.$/,'');
+ if(host.length>160 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(host))return '';
+ if(/(^|\.)(freevideochatlive\.com|freevideochatonline\.com|local|internal|localhost)$/.test(host))return '';
+ return host;
+}
+export function entrySource(input){
+ const group=classifySource(input);
+ if(group==='campaign'){
+   const tag=clean(input.source);
+   if(siteName(tag))return 'tag:'+siteName(tag);
+   if(/^[a-z][a-z0-9_-]{0,39}$/.test(tag))return 'tag:'+tag;
+ }
+ if(group==='referral'){
+   const host=siteName(new URL(input.referrer).hostname);
+   if(host)return 'web:'+host;
+ }
+ return group;
+}
+export function contactSource(db,day,token){
+ const row=typeof token==='string' && /^[0-9a-f-]{36}$/i.test(token)
+   ? db.prepare('SELECT origin_key FROM traffic_entries WHERE day=? AND entry_id=? LIMIT 1').get(day,token) : null;
+ db.prepare(`INSERT INTO referral_daily(day,origin_key,clicks) VALUES(?,?,1)
+   ON CONFLICT(day,origin_key) DO UPDATE SET clicks=clicks+1`).run(day,row?.origin_key||'unmatched');
+}
+function details(db,start,end){
+ const results=db.prepare(`SELECT origin_key AS key, SUM(visitors) AS visitors, SUM(entries) AS entries,
+   SUM(clicks) AS clicks FROM referral_daily WHERE day BETWEEN ? AND ? GROUP BY origin_key
+   ORDER BY visitors DESC, clicks DESC, origin_key LIMIT 500`).all(start,end);
+ return results.map(r=>({...r,label:r.key==='unmatched'?'Eşleşmeyen tıklama':
+   r.key.startsWith('tag:')?'Etiket · '+r.key.slice(4):
+   r.key.startsWith('web:')?r.key.slice(4):sourceLabels[r.key]||'Diğer'}));
+}
 export const sourceLabels = {google:'Google arama',google_ads:'Google reklam',facebook:'Facebook organik / etiketsiz',facebook_ads:'Facebook reklam',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',bing:'Bing arama',yandex:'Yandex arama',whatsapp:'WhatsApp',telegram:'Telegram',campaign:'Diğer kampanyalar',referral:'Diğer siteler',direct:'Doğrudan / bilinmeyen'};
 const clean=v=>typeof v==='string'?v.slice(0,256).trim().toLowerCase():'';
 const paidSocialMedium=v=>/^(cpc|ppc|cpm|cpv|paid|paid_social|paidsocial|paid-social|social_paid|social_cpc|display)$/.test(v);
@@ -26,6 +59,14 @@ export function setupTraffic(db){db.exec(`CREATE TABLE IF NOT EXISTS traffic_sou
  db.exec(`CREATE TABLE IF NOT EXISTS traffic_entries(
    day TEXT NOT NULL,id TEXT NOT NULL,entry_id TEXT NOT NULL,PRIMARY KEY(day,id,entry_id)
  );`);
+ if(!db.prepare('PRAGMA table_info(traffic_entries)').all().some(c=>c.name==='origin_key'))
+   db.exec('ALTER TABLE traffic_entries ADD COLUMN origin_key TEXT');
+ db.exec(`CREATE INDEX IF NOT EXISTS traffic_entry_lookup ON traffic_entries(day,entry_id);
+ CREATE INDEX IF NOT EXISTS traffic_entry_origin ON traffic_entries(day,id,origin_key);
+ CREATE TABLE IF NOT EXISTS referral_daily(day TEXT NOT NULL,origin_key TEXT NOT NULL,
+   visitors INTEGER NOT NULL DEFAULT 0,entries INTEGER NOT NULL DEFAULT 0,clicks INTEGER NOT NULL DEFAULT 0,
+   PRIMARY KEY(day,origin_key));`);
+ db.prepare("INSERT OR IGNORE INTO traffic_meta VALUES('detail_started',?)").run(Date.now());
  const archiveColumns=new Set(db.prepare('PRAGMA table_info(source_daily_archive)').all().map(column=>column.name));
  for(const column of ['entries','returning_days','repeat_entries']){
   if(!archiveColumns.has(column))db.exec('ALTER TABLE source_daily_archive ADD COLUMN '+column+' INTEGER NOT NULL DEFAULT 0');
@@ -38,7 +79,13 @@ export function recordSource(db,id,day,input,now=Date.now(),entryId){
  db.exec('BEGIN IMMEDIATE');
  try{
   insertSource();
-  db.prepare('INSERT OR IGNORE INTO traffic_entries(day,id,entry_id) VALUES(?,?,?)').run(day,id,entryId);
+  const key=entrySource(input);
+  const added=db.prepare('INSERT OR IGNORE INTO traffic_entries(day,id,entry_id,origin_key) VALUES(?,?,?,?)').run(day,id,entryId,key);
+  if(added.changes){
+    const seen=db.prepare('SELECT 1 FROM traffic_entries WHERE day=? AND id=? AND origin_key=? AND entry_id<>? LIMIT 1').get(day,id,key,entryId);
+    db.prepare(`INSERT INTO referral_daily(day,origin_key,visitors,entries) VALUES(?,?,?,1)
+      ON CONFLICT(day,origin_key) DO UPDATE SET visitors=visitors+excluded.visitors,entries=entries+1`).run(day,key,seen?0:1);
+  }
   db.exec('COMMIT');
  }catch(error){db.exec('ROLLBACK');throw error}
 }
@@ -67,5 +114,5 @@ export function sourceReport(db,range,today){
    returning:sum.returning+row.returning,repeatEntries:sum.repeatEntries+row.repeatEntries
  }),{total:0,entries:0,returning:0,repeatEntries:0});
  const timestamp=key=>new Date(db.prepare('SELECT value FROM traffic_meta WHERE key=?').get(key).value).toISOString();
- return {rows,...totals,start,end,startedAt:timestamp('started'),entriesStartedAt:timestamp('entries_started')};
+ return {details:details(db,start,end),detailStartedAt:timestamp('detail_started'),rows,...totals,start,end,startedAt:timestamp('started'),entriesStartedAt:timestamp('entries_started')};
 }

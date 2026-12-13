@@ -1,7 +1,7 @@
 import {schedulePhotoRotation} from './sources/photo-schedule.mjs';
 import {setupUploadMaintenance,cleanUploads,protectUpload} from './upload-maintenance.mjs';
 import {setupMaintenance,compactHistory,compactProfileMetrics} from './maintenance.mjs';
-import {setupTraffic,recordSource,sourceReport} from './traffic.mjs';
+import {setupTraffic,recordSource,sourceReport,contactSource} from './traffic.mjs';
 import {setupCloak,cloakReport} from './cloak.mjs';
 import express from 'express';
 import {createOperations} from './operations.mjs';
@@ -114,16 +114,20 @@ app.post('/api/visitor',origin,(req,res)=>{
 const incrementContact = db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,1) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+1');
 const rememberContact = db.prepare('INSERT INTO contact_opens(profile_id,open_id,recorded_at) VALUES(?,?,?) ON CONFLICT(profile_id,open_id) DO NOTHING');
 const expireContacts = db.prepare('DELETE FROM contact_opens WHERE recorded_at < ?');
-function recordContact(profileId, openId) {
+function recordContact(profileId, openId, entry) {
+  const count = day => {
+    incrementContact.run(profileId, day);
+    try { contactSource(db,day,entry); } catch (err) { console.error('Contact attribution failed',err.message); }
+  };
   if (typeof openId !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(openId)) {
-    incrementContact.run(profileId, dayKey());
+    count(dayKey());
     return;
   }
   const now = Date.now();
   db.exec('BEGIN IMMEDIATE');
   try {
     expireContacts.run(now - 86400000);
-    if (rememberContact.run(profileId, openId, now).changes) incrementContact.run(profileId, dayKey(now));
+    if (rememberContact.run(profileId, openId, now).changes) count(dayKey(now));
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
@@ -138,7 +142,7 @@ app.get('/api/profile-contact/:id', (req, res) => {
   if (!target) return res.sendStatus(404);
   const purpose = [req.get('purpose'), req.get('sec-purpose')].join(' ');
   if (req.method === 'GET' && !/prefetch|prerender/i.test(purpose)) {
-    recordContact(profile._id, req.query.open);
+    recordContact(profile._id, req.query.open, req.query.entry);
   }
   res.set('X-Robots-Tag', 'noindex, nofollow').redirect(302, target);
 });
@@ -311,6 +315,7 @@ const server=app.listen(port,host,()=>console.log(`Site hazır: http://${host}:$
 setInterval(()=>{const now=Date.now();db.prepare('DELETE FROM sessions WHERE expires<?').run(now);db.prepare('DELETE FROM attempts WHERE expires<?').run(now)},3600000).unref();
 function maintainHistory(){try{
  const today=dayKey();
+ db.prepare("DELETE FROM referral_daily WHERE day < date(?, '-6 days')").run(today);
  const history=compactHistory(db,today);
  const profiles=compactProfileMetrics(db,today);
  if(history.visitors||history.sources||profiles.clicks||profiles.views)console.log('History maintenance',JSON.stringify({history,profiles}));

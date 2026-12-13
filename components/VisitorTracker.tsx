@@ -15,6 +15,8 @@ function visitorId() {
     return id;
   } catch { return randomId(); }
 }
+let currentEntry = '';
+export function activeEntry(){ return currentEntry; }
 export default function VisitorTracker() {
   useEffect(() => {
     const id = visitorId();
@@ -23,7 +25,13 @@ export default function VisitorTracker() {
     const acquisition = { referrer, source: (params.get('utm_source') || '').slice(0,256), medium: (params.get('utm_medium') || '').slice(0,256), googleAd: params.has('gclid') || params.has('gbraid') || params.has('wbraid') };
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
     const isEntry = (!navigation || navigation.type === 'navigate') && referrer !== window.location.origin;
-    let pendingEntry = isEntry ? randomId() : undefined;
+    let pendingEntry = isEntry || params.has('utm_source') && navigation?.type === 'navigate' ? randomId() : undefined;
+    // Use a per-entry token, never the persistent visitor ID, on contact links.
+    currentEntry = pendingEntry || '';
+    try {
+      if (pendingEntry) sessionStorage.setItem('cas_entry_v1', pendingEntry);
+      else currentEntry = sessionStorage.getItem('cas_entry_v1') || '';
+    } catch { /* Storage may be disabled. */ }
     let busy = false, stopped = false, timer = 0, failures = 0, lastSuccess = 0;
     const schedule = (delay: number) => {
       window.clearTimeout(timer);
