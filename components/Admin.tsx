@@ -154,6 +154,7 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
       <header className="admin-top">
         <div><span className="eyebrow">CAS Ajansı / Casper</span><h1>Yönetim paneli</h1></div>
         <div className="admin-actions">
+          <a className="button" href="#trafik">Trafik</a>
           <a className="button" href="/" target="_blank" rel="noreferrer">Siteyi gör</a>
           <button className="text-button" onClick={async () => { await fetch('/api/casper/logout', { method: 'POST' }); window.location.replace('/casper'); }}>Çıkış yap</button>
         </div>

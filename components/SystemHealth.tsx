@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
-type Health={at:string;status:'ok'|'warning'|'critical';cpu:number|null;memory:number|null;disk:number|null;diskFree:number|null;diskTotal:number|null;memoryTotal:number;dbBytes:number;dbOk:boolean;backup:{lastBackup:string|null;retentionDays:number;logAvailable:boolean};warnings:string[]};
-const size=(n:number|null)=>n===null?'—':n>=1024**3?(n/1024**3).toFixed(2)+' GB':(n/1024**2).toFixed(1)+' MB';
+type Health={at:string;status:'ok'|'warning'|'critical';cpu:number|null;memory:number|null;disk:number|null;diskFree:number|null;diskTotal:number|null;memoryTotal:number;dbBytes:number;dbOk:boolean;backup:{lastBackup:string|null;retentionDays:number;logAvailable:boolean};usage?:{logBytes:number|null;logFiles:number|null;support:number|null;pending:number|null;visitors:number|null;entries:number|null;referrals:number|null};warnings:string[]};
+const count=(n:number|null)=>n==null?'—':n.toLocaleString('tr-TR');
+const size=(n:number|null)=>n===null?'—':n>0&&n<1024**2?Math.ceil(n/1024).toLocaleString('tr-TR')+' KB':n>=1024**3?(n/1024**3).toFixed(2)+' GB':(n/1024**2).toFixed(1)+' MB';
 const date=(s:string|null)=>s?new Date(s).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}):'Henüz yok';
 export default function SystemHealth(){
  const [data,setData]=useState<Health|null>(null),[error,setError]=useState(false);
@@ -14,6 +15,15 @@ export default function SystemHealth(){
  {data&&<><div className="visitor-metrics" aria-label="Sunucu kaynakları">{[['CPU',data.cpu],['RAM',data.memory],['Disk',data.disk]].map(([label,value])=><div className="visitor-metric" key={String(label)}><span>{label}</span><strong>{value===null?'—':'%'+value}</strong></div>)}</div>
  <p>Boş disk: <strong>{size(data.diskFree)}</strong> / {size(data.diskTotal)} · RAM: {size(data.memoryTotal)}</p>
  <p>Veritabanı: <strong>{data.dbOk?'Çalışıyor':'Kontrol gerekli'}</strong> · {size(data.dbBytes)}</p>
+ {data.usage&&<details className="usage-breakdown">
+  <summary>Depolama ayrıntıları</summary>
+  <dl>{[
+    ['Ziyaretçi kaydı',count(data.usage.visitors)],['Giriş kaydı',count(data.usage.entries)],
+    ['Günlük kaynak kaydı',count(data.usage.referrals)],['Yönlendirme günlükleri',size(data.usage.logBytes)+' · '+count(data.usage.logFiles)+' dosya'],
+    ['Destek mesajı',count(data.usage.support)],['Bekleyen bildirim',count(data.usage.pending)]
+   ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  <p>Son üç günün ziyaretçi ve giriş ayrıntıları saklanır. Daha eski kayıtlar gruplar halinde günlük özete dönüşür. Site bazındaki kaynak kayıtları yedi gün tutulur. Günlük dosyaları veritabanından ayrı yer kaplar. Bu sayılar beş dakikada bir güncellenir.</p>
+ </details>}
  <p>Otomatik yerel yedek: <strong>{data.backup.logAvailable?'Günlük görev kaydı mevcut':'Görev kaydı okunamadı'}</strong> · Son yedek: {date(data.backup.lastBackup)} · Saklama: {data.backup.retentionDays} gün</p>
  {data.warnings.length>0&&<ul role="status">{data.warnings.map(w=><li key={w}>{w}</li>)}</ul>}
  <p className="traffic-note">Son ölçüm: {date(data.at)}. Kaynak yüksekliği uygulamayı kendiliğinden kapatmaz. Yedekler bu sunucudadır; disk kaybına karşı ayrı koruma değildir.</p></>}

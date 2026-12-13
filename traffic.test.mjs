@@ -67,3 +67,68 @@ test('per-entry domains, tags, click matching, retries and daily reset',async()=
  assert.equal(sourceReport(db,'yesterday',day).details.length,0);
  db.close();
 });
+
+function overviewDb(){
+ const db=new DatabaseSync(':memory:');
+ setupTraffic(db);setupMaintenance(db);
+ db.exec('CREATE TABLE visitors(id TEXT,day TEXT,last_seen INTEGER);CREATE TABLE clicks(day TEXT,total INTEGER)');
+ db.prepare("UPDATE traffic_meta SET value=? WHERE key='detail_started'").run(Date.parse('2026-12-13T17:06:53Z'));
+ return db;
+}
+test('unified report handles a partial day, repeat clicks and first-source overlap without inflating totals',async()=>{
+ const db=overviewDb(),day='2026-12-13';
+ const {contactSource}=await import('./traffic.mjs');
+ const fb={source:'facebook'},tag={source:'test_1'};
+ recordSource(db,'a',day,fb,1);
+ recordSource(db,'b',day,fb,2);
+ db.exec("INSERT INTO traffic_entries VALUES('2026-12-13','a','old1',NULL),('2026-12-13','b','old2',NULL)");
+ const e='a'.repeat(36);
+ recordSource(db,'a',day,fb,3,e);
+ recordSource(db,'a',day,fb,4,e);
+ recordSource(db,'b',day,tag,5,'b'.repeat(36));
+ contactSource(db,day,e);contactSource(db,day,e);contactSource(db,day,null);
+ db.prepare('INSERT INTO clicks VALUES(?,?)').run(day,7);
+ const get=()=>sourceReport(db,'today',day,true);
+ const report=get();
+ assert.deepEqual([report.total,report.entries,report.repeatEntries,report.returning,report.clicks],[2,4,2,2,7]);
+ const row=k=>report.rows.find(r=>r.key===k);
+ assert.equal(row('facebook').visitors,2);assert.equal(row('facebook').entries,3);
+ assert.equal(row('facebook').clicks,2);assert.equal(row('tag:test_1').visitors,1);
+ assert.equal(row('unmatched').clicks,1);assert.equal(row('history').clicks,4);
+ assert.equal(report.rows.reduce((s,r)=>s+r.entries,0),report.entries);
+ assert.deepEqual(get(),report);
+ db.close();
+});
+test('unified history stays balanced before, during and after partial archiving',()=>{
+ const db=overviewDb(),day='2026-12-13';
+ db.exec("INSERT INTO source_daily_archive VALUES('2026-12-11','google',7,9,1,2);INSERT INTO clicks VALUES('2026-12-11',4)");
+ for(const date of ['2026-12-12',day]){
+   recordSource(db,'a',date,{source:'facebook'},1);
+   db.prepare("INSERT INTO traffic_entries VALUES(?,'a','legacy',NULL)").run(date);
+ }
+ recordSource(db,'a',day,{referrer:'https://list.test/page'},3,'new');
+ recordSource(db,'b','2026-12-14',{source:'telegram'},Date.now(),'later');
+ const yesterday=sourceReport(db,'yesterday',day,true);
+ assert.equal(yesterday.rows.length,1);assert.equal(yesterday.rows[0].key,'facebook');
+ assert.equal(yesterday.rows[0].clicks,null);
+ const check=()=>{
+   const week=sourceReport(db,'7d','2026-12-17',true);
+   assert.deepEqual([week.total,week.entries,week.clicks],[10,13,4]);
+   assert.equal(week.rows.reduce((s,r)=>s+r.entries,0),13);
+   assert.equal(week.rows.reduce((s,r)=>s+(r.clicks||0),0),4);
+   assert.equal(week.rows.find(r=>r.key==='web:list.test').entries,1);
+   assert.equal(week.rows.find(r=>r.key==='google').entries,9);
+ };
+ check();while(compactHistory(db,'2026-12-17',1).sources>0)check();
+ const empty=sourceReport(db,'today','2026-12-17',true);
+ assert.equal(empty.rows.length,0);assert.equal(empty.entries,0);
+ db.close();
+});
+test('unified report groups the long tail without dropping its clicks or entries',()=>{
+ const db=overviewDb();
+ for(let i=0;i<503;i++)recordSource(db,'v'+i,'2026-12-14',{source:'dir'+i},i,'e'+i);
+ const report=sourceReport(db,'today','2026-12-14',true);
+ assert.equal(report.rows.length,501);assert.equal(report.rows.find(r=>r.key==='overflow').entries,3);
+ assert.equal(report.entries,503);assert.equal(report.rows.reduce((s,r)=>s+r.entries,0),503);
+ db.close();
+});
