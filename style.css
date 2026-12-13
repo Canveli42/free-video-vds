@@ -267,6 +267,29 @@
 }
 .chat-landing .chat-home-header { padding: 6px; }
 .chat-landing .site-toolbar { margin-bottom: 0; }
+.chat-landing .telegram-follow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 24px;
+  background: #006b9e;
+  color: #fff;
+  font: 700 13px/1.3 Arial, Helvetica, sans-serif;
+  text-decoration: none;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.telegram-follow svg { flex: none; }
+.chat-landing .telegram-follow:hover { background: #005884; }
+.telegram-follow:focus-visible { outline: 3px solid #0077ac; outline-offset: 2px; }
+@media (max-width: 374px) {
+  .chat-landing .telegram-follow { padding-inline: 8px; font-size: 12px; }
+  .chat-landing .telegram-follow span { max-width: 90px; }
+}
 .chat-landing .chat-profiles { width: calc(100% - 8px); }
 .chat-landing .chat-profile-grid { gap: clamp(3px, 0.8vw, 8px); }
 .chat-landing .chat-profile-card { border-color: #e9a8b7; }

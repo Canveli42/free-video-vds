@@ -4,6 +4,20 @@ import {readFileSync} from 'node:fs';
 import {blogPosts,preparePage,render} from './dist/render.mjs';
 
 const initial={settings:{},profiles:[]};
+test('each localized homepage has one Telegram link in the header',()=>{
+ const labels={tr:'Telegram’da takip et',en:'Follow on Telegram',ur:'ٹیلیگرام پر فالو کریں'};
+ for(const [language,label] of Object.entries(labels)){
+   const html=render(preparePage({page:'home',initial,language}));
+   const url='https://t.me/freehotvideochat';
+   assert.equal(html.split(url).length-1,1);
+   const header=html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0]??'';
+   const link=header.match(/<a\b[^>]*class="telegram-follow"[^>]*>[\s\S]*?<\/a>/)?.[0]??'';
+   assert.ok(link.includes('href="'+url+'"'));
+   assert.match(link,/target="_blank"/);
+   assert.match(link,/rel="noopener noreferrer"/);
+   assert.ok(link.includes(label));
+ }
+});
 test('public and management bundles do not include the article archive',()=>{
  const js=name=>readFileSync('dist/'+name+'.js','utf8');
  const home=js('client'),blog=js('blog-client'),admin=js('admin-client');
@@ -27,8 +41,10 @@ test('home stays small and the article and listing still render on the server',(
  assert.equal(article.blog.posts.length,0);
  assert.ok(article.blog.related.every(item=>!('sections' in item)));
  assert.match(render(article),/blog-article-content/);
+ assert.ok(!render(article).includes('telegram-follow'));
  const listing=preparePage({page:'blog',language:'tr',initial,blogPage:1});
  assert.match(render(listing),/blog-list/);
+ assert.ok(!render(listing).includes('telegram-follow'));
  assert.deepEqual(listing.blog.posts.map(p=>p.slug),blogPosts.filter(p=>p.language==='tr').slice(0,20).map(p=>p.slug));
  assert.ok(listing.blog.posts.every(item=>!('sections' in item)));
 });

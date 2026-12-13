@@ -69,6 +69,12 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
           <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
           <span className="site-brand-wordmark"><span>FREE HOT VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
         </a>
+        {isHome && <a className="telegram-follow" href="https://t.me/freehotvideochat" target="_blank" rel="noopener noreferrer" dir={direction}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21.9 4.5 18.6 20c-.3 1.2-1 1.5-2 .8l-5.1-3.7-2.5 2.4c-.3.3-.5.5-1 .5l.4-5.2 9.4-8.5c.4-.4-.1-.6-.6-.3L5.6 13.3l-5-1.6c-1.1-.3-1.1-1.1.3-1.6l19.5-7.5c.9-.3 1.7.2 1.5 1.9Z"/>
+          </svg>
+          <span>{homepage.telegramFollow}</span>
+        </a>}
       </div>
       {!isHome && <div className="hero-intro">
         <div className="site-title"><p className="site-heading">{titleText}</p></div>
