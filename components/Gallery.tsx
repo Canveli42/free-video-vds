@@ -106,7 +106,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       {data?.settings.adImage && <div className="ad-slot" aria-label={ui.adSpace}>
         <span className="ad-badge">{copy.ads}</span>
         {data.settings.adImage && <a className="ad-image-link" href={destination(data.settings.adLink) || undefined} target={data.settings.adLink ? '_blank' : undefined} rel={data.settings.adLink ? 'sponsored nofollow noopener noreferrer' : undefined} referrerPolicy="no-referrer" aria-label={data.settings.adLink ? ui.openAd : ui.adSpace}>
-          <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio)} alt={ui.adSpace} loading="lazy" decoding="async"/>
+          <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio > 0 ? 1 / data.settings.adImageRatio : 1)} alt={ui.adSpace} loading="lazy" decoding="async"/>
         </a>}
       </div>}
     </>}
