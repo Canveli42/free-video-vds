@@ -1,0 +1,34 @@
+name: Saga release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: saga-main
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Canveli42/free-video-vds'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify release
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          node scripts/prepare-blog-images.mjs
+          npm run build
+          node --check server.mjs
+          npm test
+          python3 deploy/backup_test.py
+          python3 deploy/watchdog_test.py
