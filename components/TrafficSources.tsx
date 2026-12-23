@@ -1,4 +1,4 @@
-import type {CampaignReport} from './CampaignStats';
+import CampaignStats, {type CampaignReport} from './CampaignStats';
 import {useEffect,useState} from 'react';
 
 type Row={key:string;label:string;visitors:number|null;entries:number;clicks:number|null};
@@ -24,43 +24,8 @@ function TrackingLink(){
  </details>
 }
 
-function countryName(code:string){
- if(code==='ZZ')return 'Bilinmiyor';
- try{return new Intl.DisplayNames(['tr'],{type:'region'}).of(code)||code}catch{return code}
-}
-function SiteEngagement({report}:{report:CampaignReport}){
- const [selected,setSelected]=useState('');
- const days=report.days;
- const row=days.find(d=>d.day===selected)??days[0];
- if(!row)return null;
- const visitors=days.reduce((n,d)=>n+d.site.visitors,0);
- const clickers=days.reduce((n,d)=>n+d.site.clickers,0);
- const ratio=visitors?' (%'+(100*clickers/visitors).toLocaleString('tr-TR',{maximumFractionDigits:1})+')':'';
- return <div style={{marginBottom:16}}>
-   <p className="ref-info"><strong>En az bir profile tıklayan</strong> · {number(clickers)} / {number(visitors)}{ratio}
-     {days.length>1?' · Eşleşen günlük ziyaretçi sayıları toplanır.':' · Girişi eşleşen ziyaretçiler'}</p>
-   <details className="ref-notes">
-     <summary>Ülkelere göre ziyaretçi ve tıklayanlar</summary>
-     {days.length>1&&<div className="ref-controls" style={{marginTop:10}}>
-       <select aria-label="Ülke rapor günü" value={row.day} onChange={e=>setSelected(e.target.value)}>
-         {days.map(d=><option key={d.day} value={d.day}>{dayText(d.day)}</option>)}
-       </select>
-     </div>}
-     <p>{dayText(row.day)}{row.partial?' · Kısmi gün':''} · {number(row.site.visitors)} ziyaretçi · {number(row.site.clickers)} tıklayan</p>
-     {row.site.countries.length>0?<div className="ref-scroll">
-       <table aria-label="Ağ ülkesine göre günlük tekil tarayıcılar">
-         <thead><tr><th scope="col">Ülke</th><th scope="col">Ziyaretçi</th><th scope="col">Tıklayan</th></tr></thead>
-         <tbody>{row.site.countries.map(c=><tr key={c.code}>
-           <th scope="row">{countryName(c.code)}</th>
-           <td data-label="Ziyaretçi">{number(c.visitors)}</td>
-           <td data-label="Tıklayan">{number(c.clickers)}</td>
-         </tr>)}</tbody>
-       </table></div>:<p>Bu gün için ülke kaydı yok.</p>}
-     <p>Ülke, ilk girişteki ağdan tahmin edilir. VPN ve mobil ağlar sonucu etkileyebilir.</p>
-   </details>
- </div>
-}
 export default function TrafficSources(){
+ const [version,setVersion]=useState(0);
  const [range,setRange]=useState('today'),[data,setData]=useState<Report|null>(null),[error,setError]=useState('');
  const [search,setSearch]=useState(''),[sort,setSort]=useState<'visitors'|'entries'|'clicks'>('entries');
  useEffect(()=>{
@@ -83,9 +48,9 @@ export default function TrafficSources(){
    const timer=window.setInterval(refresh,30000);
    document.addEventListener('visibilitychange',refresh);
    return()=>{stopped=true;controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh)};
- },[range]);
+ },[range,version]);
  const term=normalize(search.trim());
- const rows=(data?.rows||[]).map(r=>r.key==='messenger'?{...r,label:'Messenger'}:r).filter(r=>normalize(r.label).includes(term))
+ const rows=(data?.rows||[]).filter(r=>normalize(r.label).includes(term))
    .sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b.entries-a.entries);
  const dates=data?(data.start===data.end?dayText(data.start):dayText(data.start)+' – '+dayText(data.end)):'';
  const weekly=range==='7d';
@@ -106,7 +71,7 @@ export default function TrafficSources(){
     <div><span>Tekrar giriş</span><strong>{number(data.repeatEntries)}</strong><small>{number(data.returning)} {weekly?'tarayıcı-gün':'tarayıcı'}</small></div>
     <div><span>İletişim tıklaması</span><strong>{number(data.clicks)}</strong></div>
    </div>
-   {data.campaign&&<SiteEngagement key={range} report={data.campaign}/>}
+   {data.campaign&&<CampaignStats report={data.campaign} onSave={()=>setVersion(v=>v+1)}/>}
    <div className="ref-controls">
     <input type="search" aria-label="Kaynak ara" placeholder="Site veya kaynak ara" value={search} onChange={e=>setSearch(e.target.value)}/>
     <select aria-label="Sıralama" value={sort} onChange={e=>setSort(e.target.value as typeof sort)}>

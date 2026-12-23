@@ -16,3 +16,22 @@
 .msg-edit button:disabled{opacity:.65}
 @media(max-width:810px){.msg-report dl{grid-template-columns:repeat(2,minmax(0,1fr))}.msg-report dd{font-size:19px}.msg-report{padding:13px}}
 @media(max-width:450px){.msg-edit label{width:100%}.msg-report dt{font-size:12px}}
+
+/* The traffic panel keeps the daily site totals and country breakdown. */
+#trafik .msg-report {
+  margin: 10px 0 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#trafik .msg-report > .msg-head { justify-content: flex-start; }
+#trafik .msg-report > .msg-head:has(select)::before { content: "Rapor günü"; }
+#trafik .msg-report > .msg-head > :not(select),
+#trafik .msg-report > p,
+#trafik .msg-report > details,
+#trafik .msg-report > div > dl,
+#trafik .msg-report > div > p:not(dl + p),
+#trafik .msg-report .msg-edit,
+#trafik .msg-report tr > :nth-child(n+4) {
+  display: none;
+}

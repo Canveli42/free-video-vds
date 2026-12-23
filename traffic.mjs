@@ -41,7 +41,7 @@ function details(db,start,end,unified=false){
    r.key.startsWith('tag:')?'Etiket · '+r.key.slice(4):
    r.key.startsWith('web:')?r.key.slice(4):sourceLabels[r.key]||'Diğer'}));
 }
-export const sourceLabels = {messenger:'Messenger · Damla',google:'Google arama',google_ads:'Google reklam',facebook:'Facebook organik / etiketsiz',facebook_ads:'Facebook reklam',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',bing:'Bing arama',yandex:'Yandex arama',whatsapp:'WhatsApp',telegram:'Telegram',campaign:'Diğer kampanyalar',referral:'Diğer siteler',direct:'Doğrudan / bilinmeyen'};
+export const sourceLabels = {messenger:'Messenger',google:'Google arama',google_ads:'Google reklam',facebook:'Facebook organik / etiketsiz',facebook_ads:'Facebook reklam',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',bing:'Bing arama',yandex:'Yandex arama',whatsapp:'WhatsApp',telegram:'Telegram',campaign:'Diğer kampanyalar',referral:'Diğer siteler',direct:'Doğrudan / bilinmeyen'};
 const clean=v=>typeof v==='string'?v.slice(0,256).trim().toLowerCase():'';
 const paidSocialMedium=v=>/^(cpc|ppc|cpm|cpv|paid|paid_social|paidsocial|paid-social|social_paid|social_cpc|display)$/.test(v);
 export function classifySource(input={}) {
