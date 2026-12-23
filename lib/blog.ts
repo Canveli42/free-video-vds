@@ -3,6 +3,7 @@ import { restoredBlogPosts } from './restored-blog';
 
 export type BlogPost = {
   publishedAt?: string;
+  modifiedAt?: string;
   language?: 'ur' | 'en' | 'tr' | 'bn';
   translationKey?: string;
   relatedSlugs?: string[];
