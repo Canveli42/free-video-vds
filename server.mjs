@@ -122,6 +122,28 @@ app.post('/api/support', origin, (req, res) => {
   const status = support.submit({ profile, reason, message, day, rateKey: sign('support:' + day + ':' + req.ip) });
   res.status(status).json({ ok: status === 201 });
 });
+import {createPublicKey as dailyPublicKey,verify as verifyDaily} from 'node:crypto';
+const dailyKey=dailyPublicKey({format:'jwk',key:{kty:'EC',crv:'P-256',...{
+  "x": "Hl0R2lKkKvzcUZtfbzTqkjAiNoKKwvj3aSMxUZN0uro",
+  "y": "XeDo64VTpvGw5h9OFQpbJknuMIG7lvhIoPLu73JyOJg"
+}}});
+app.post('/api/panel-daily-total',(req,res)=>{
+ res.set('Cache-Control','private, no-store');
+ const stamp=req.get('x-report-time')||'', sig=req.get('x-report-signature')||'';
+ const now=Date.now(), day=dayKey(now-86400000);
+ if(!/^\d{13}$/.test(stamp)||Math.abs(now-Number(stamp))>90000||!/^[A-Za-z0-9+/]{86}==$/.test(sig)
+    ||!verifyDaily('sha256',Buffer.from('freevideochatlive.com/daily/'+day+'/'+stamp),{key:dailyKey,dsaEncoding:'ieee-p1363'},Buffer.from(sig,'base64')))return res.sendStatus(404);
+ try{
+  const m=metrics();
+  if(dayKey(Date.parse(m.asOf)-86400000)!==day)return res.sendStatus(503);
+  const counts=db.prepare(`SELECT count(*) n, count(case when s.source='google' then 1 end) g,
+   count(case when s.source='direct' then 1 end) d,
+   count(case when s.source not in ('google','direct') then 1 end) r
+   FROM visitors v LEFT JOIN traffic_sources s ON v.day=s.day AND v.id=s.id WHERE v.day=?`).get(day);
+  if(counts.n!==m.yesterday)return res.sendStatus(503);
+  return res.json({day,n:m.yesterday,g:counts.g,d:counts.d,r:counts.r});
+ }catch{return res.sendStatus(503)}
+});
 app.post('/api/visitor',origin,(req,res)=>{
  const {visitorId:id,acquisition,entryId}=req.body;
  const validId=value=>typeof value==='string'&&/^[a-f0-9-]{36}$/i.test(value);
