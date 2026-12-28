@@ -539,3 +539,12 @@
 .usage-breakdown dt,.usage-breakdown p{color:#bbb;font-size:13px;line-height:1.5}
 .usage-breakdown dd{margin:4px 0 0;font-size:17px;font-weight:600}
 .usage-breakdown p{margin:0}
+
+.chat-landing[data-india] .chat-home-flame-title{line-height:1.5;text-wrap:balance;overflow-wrap:anywhere;letter-spacing:0}
+.chat-landing[data-india] .telegram-follow{max-width:48%;height:auto;line-height:1.35;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.chat-landing[data-india] .telegram-follow span{max-width:none}
+.chat-landing[data-india] .chat-list-count{margin:4px auto 8px;line-height:1.55;padding-inline:6px}
+.chat-landing[data-india] .chat-tap-hint{white-space:normal;line-height:1.5;overflow-wrap:anywhere;text-align:center}
+.chat-landing[data-india] .site-support-links{flex-wrap:wrap;justify-content:center}
+html:has(.chat-landing[data-india]) .fv-privacy-panel{max-height:85dvh;overflow-y:auto;overflow-wrap:anywhere}
+html:has(.chat-landing[data-india]) .fv-privacy-actions{flex-wrap:wrap}

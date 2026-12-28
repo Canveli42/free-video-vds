@@ -4,6 +4,7 @@ import { profileDestination } from '../lib/profile-link';
 import { supportCopy, supportPath } from '../lib/support-copy.mjs';
 import { siteUi } from '../lib/translations';
 
+import type { IndiaView } from './IndiaLanguage';
 export type PublicLanguage = keyof typeof supportCopy;
 export type PublicCard = { _id: string; title: string; photo: string; link: string };
 
@@ -30,20 +31,21 @@ function assignChatCount(counter: HTMLElement) {
   counter.textContent = String(value);
 }
 
-export default function PublicProfiles({ cards, language, eager = false, showReport = true, showHeading = true, whatsappOnly = false }: {
+export default function PublicProfiles({ cards, language, eager = false, showReport = true, showHeading = true, whatsappOnly = false, india }: {
+  india?: IndiaView;
   cards: PublicCard[]; language: PublicLanguage; eager?: boolean; showReport?: boolean; showHeading?: boolean; whatsappOnly?: boolean;
 }) {
-  const copy = supportCopy[language];
+  const copy = india?.support || supportCopy[language];
   const grid = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (whatsappOnly) {
+    if (whatsappOnly && !india) {
       grid.current?.querySelectorAll<HTMLElement>('[data-demo-count]:empty').forEach(assignChatCount);
     }
   }, [cards, whatsappOnly]);
 
   useEffect(() => {
-    if (!whatsappOnly) return;
+    if (!whatsappOnly || india) return;
     let nextUpdate = Date.now() + CHAT_COUNT_INTERVAL_MS;
     let timer: number | undefined;
 
@@ -122,14 +124,14 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
   }, [cards, whatsappOnly]);
   return <section className="chat-profiles" aria-label={copy.profiles}>
     {showHeading && <h2>{copy.profiles}</h2>}
-    {cards.length === 0 && <p className="chat-profile-empty">{siteUi[language].empty}</p>}
+    {cards.length === 0 && <p className="chat-profile-empty">{india?.ui.empty || siteUi[language].empty}</p>}
     <div className="chat-profile-grid" ref={grid}>
       {cards.map((profile, index) => {
         const link = profile.photo || whatsappOnly ? destination(profile.link) : null;
         const whatsapp = link && whatsappHosts.has(new URL(link).hostname);
         const href = whatsappOnly && !whatsapp ? null : link;
         const action = whatsappOnly || whatsapp ? copy.whatsapp : copy.open;
-        const report = `${supportPath(language)}?profile=${encodeURIComponent(profile._id)}#contact`;
+        const report = `${supportPath(india?.lang || language)}?profile=${encodeURIComponent(profile._id)}#contact`;
         return <article className="chat-profile-card" key={profile._id}>
           <div className="chat-profile-media">
             {profile.photo ? <img className="chat-profile-photo"
@@ -137,7 +139,7 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
             loading={eager && index < 3 ? 'eager' : 'lazy'}
             fetchPriority={eager && index === 0 ? 'high' : undefined}
             alt={profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
-            {whatsappOnly && profile.photo && href && <div className="chat-card-stats" dir="ltr">
+            {whatsappOnly && !india && profile.photo && href && <div className="chat-card-stats" dir="ltr">
               <span className="chat-profile-online">{language === 'tr' ? 'Çevrimiçi' : 'Online'}</span>
               <span className="chat-card-demo" dir={language === 'ur' ? 'rtl' : 'ltr'}>
                 <span className="chat-demo-value">

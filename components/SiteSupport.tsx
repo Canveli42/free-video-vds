@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { homePath } from '../lib/public-language.mjs';
 import { reportReasons, supportCopy, supportPath } from '../lib/support-copy.mjs';
+import type { IndiaView } from './IndiaLanguage';
 import type { PublicLanguage } from './PublicProfiles';
 
-export function SupportLinks({ language }: { language: PublicLanguage }) {
-  const copy = supportCopy[language];
-  const path = supportPath(language);
+export function SupportLinks({ language, india }: { language: PublicLanguage; india?: IndiaView }) {
+  const copy = india?.support || supportCopy[language];
+  const path = supportPath(india?.lang || language);
   return <nav className="site-support-links" aria-label={copy.help}>
     <a href={path + '#rules'}>{copy.rules}</a>
     <a href={path + '#privacy'}>{copy.privacy}</a>
@@ -13,10 +14,11 @@ export function SupportLinks({ language }: { language: PublicLanguage }) {
   </nav>;
 }
 
-export default function SiteSupport({ language, reportedProfile }: {
+export default function SiteSupport({ language, reportedProfile, india }: {
+  india?: IndiaView;
   language: PublicLanguage; reportedProfile?: { id: string; name: string };
 }) {
-  const copy = supportCopy[language];
+  const copy = india?.support || supportCopy[language];
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed' | 'limited'>('idle');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -43,14 +45,14 @@ export default function SiteSupport({ language, reportedProfile }: {
   return <div className="site-page support-page" lang={language} dir={language === 'ur' ? 'rtl' : 'ltr'}>
     <header className="site-header">
       <div className="site-toolbar">
-        <a className="site-brand" href={homePath(language)} dir="ltr">
+        <a className="site-brand" href={india ? '/' : homePath(language)} dir="ltr">
           <img src="/favicon.svg?v=1" width="36" height="36" alt="" /> Free Video Chat Live
         </a>
       </div>
     </header>
     <main className="support-content">
       <h1>{copy.help}</h1>
-      <SupportLinks language={language} />
+      <SupportLinks language={language} india={india} />
       <section id="rules"><h2>{copy.rules}</h2><p>{copy.conduct}</p></section>
       <section id="privacy"><h2>{copy.privacy}</h2><p>{copy.data}</p><p>{copy.adPrivacy}</p></section>
       <section id="contact">

@@ -6,10 +6,11 @@ import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
 import type { ReactNode } from 'react';
 import { supportCopy } from '../lib/support-copy.mjs';
 import PublicProfiles, { destination, type PublicLanguage } from './PublicProfiles';
+import { useIndiaLabels, type IndiaView } from './IndiaLanguage';
 import { SupportLinks } from './SiteSupport';
 export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
 export type GalleryData = { settings: { title: string; subtitle: string; pageTitle: string; backgroundColor: string; textColor: string; frameColor: string; useClick: boolean; adImage: string; adImageRatio: number; adLink: string }; profiles: Profile[] };
-export default function Gallery({ initial, initialError, blogMode = 'hidden', blogContent, blogLanguage = 'ur', renderedAt }: { initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogContent?: ReactNode; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn'; renderedAt?: number }) {
+export default function Gallery({ initial, initialError, blogMode = 'hidden', blogContent, blogLanguage = 'ur', renderedAt, india }: { india?: IndiaView; initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogContent?: ReactNode; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn'; renderedAt?: number }) {
   const [data, setData] = useState(initial);
   const [slot, setSlot] = useState<number | null>(renderedAt === undefined ? null : Math.floor(renderedAt / SHUFFLE_INTERVAL));
   const [error, setError] = useState(initialError);
@@ -19,7 +20,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const direction = languages.find(item => item.id === language)?.dir ?? 'ltr';
   const publicCopy = homeCopy[language];
   const isHome = blogMode === 'preview' || blogMode === 'hidden';
-  const homepage = supportCopy[language];
+  const homepage = india?.support || supportCopy[language];
   const titleValue = data?.settings.title?.trim() || '';
   const subtitleValue = data?.settings.subtitle?.trim() || '';
   const customTitle = language === 'ur' && /[\u0600-\u06ff]/.test(titleValue) && titleValue !== publicCopy.title;
@@ -27,7 +28,9 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const subtitleText = language === 'ur' && /[\u0600-\u06ff]/.test(subtitleValue) && !/اشتہار/.test(subtitleValue) ? subtitleValue : publicCopy.subtitle;
   const visibleProfiles = data?.profiles.filter(profile => profile.visible) ?? [];
   const cards = visibleProfiles;
-  useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = direction; }, [language, direction]);
+  const pageLanguage = india?.lang || language;
+  useEffect(() => { document.documentElement.lang = pageLanguage; document.documentElement.dir = direction; }, [pageLanguage, direction]);
+  useIndiaLabels(india);
   useEffect(() => {
     let active = true, loading = false, boundaryTimer = 0;
     const syncSlot = () => setSlot(Math.floor(Date.now() / SHUFFLE_INTERVAL));
@@ -62,10 +65,10 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   }, [isHome]);
   // Page titles are rendered by the server, consistently with canonical and social metadata.
   return <>
-    <div className={isHome ? 'site-page chat-landing' : 'site-page'} lang={language} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
+    <div className={isHome ? 'site-page chat-landing' : 'site-page'} lang={pageLanguage} data-india={india ? "true" : undefined} dir={direction} style={{ backgroundColor: data?.settings.backgroundColor || '#ffffff', color: data?.settings.textColor || '#c8102e' }}>
     <header className={isHome ? "site-header chat-home-header" : "site-header"}>
       <div className="site-toolbar">
-        <a className="site-brand" href={isHome ? "/" : homePath(language)} aria-label={'Free Video Chat Live — ' + publicCopy.home} dir="ltr">
+        <a className="site-brand" href={isHome ? "/" : homePath(language)} aria-label={'Free Video Chat Live — ' + (india?.ui.home || publicCopy.home)} dir="ltr">
           <img src="/favicon.svg?v=1" width="36" height="36" alt=""/>
           <span className="site-brand-wordmark"><span>FREE HOT VIDEO</span><span className="site-brand-tagline">CHAT <span className="site-brand-live">LIVE</span></span></span>
         </a>
@@ -82,11 +85,11 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
         <span className="hero-tagline"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m4.5 10 3.2 3.2 7.6-7.6" strokeLinecap="round" strokeLinejoin="round"/></svg>{publicCopy.tagline}</span>
       </div>}
     </header>
-    {error && <p className="status error" role="status">{ui.error}</p>}
-    {!data && !error && <p className="gallery-message">{ui.loading}</p>}
+    {error && <p className="status error" role="status">{india?.ui.error || ui.error}</p>}
+    {!data && !error && <p className="gallery-message">{india?.ui.loading || ui.loading}</p>}
     {isHome ? <main>
       <h1 className="chat-home-flame-title">
-        <span aria-hidden="true">🔥</span><span>FREE HOT VIDEO CHAT LIVE</span><span aria-hidden="true">🔥</span>
+        <span aria-hidden="true">🔥</span><span>{india?.ui.heading || 'FREE HOT VIDEO CHAT LIVE'}</span><span aria-hidden="true">🔥</span>
       </h1>
       {data && <>
         <p className="chat-list-count">
@@ -94,7 +97,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
           <span aria-hidden="true"> · </span>
           <strong>{cards.length} {cards.length === 1 ? homepage.oneProfile : homepage.manyProfiles}</strong>
         </p>
-        <PublicProfiles cards={cards} language={language} eager whatsappOnly showHeading={false} showReport={false} />
+        <PublicProfiles cards={cards} language={language} india={india} eager whatsappOnly showHeading={false} showReport={false} />
       </>}
     </main> : <>
       {data && <PublicProfiles cards={cards} language={language} />}
@@ -112,7 +115,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
     </>}
     <footer className="site-footer">
       {!isHome && <><span>{titleText}</span><a className="site-footer-blog-link" href={blogPath(language)}>{publicCopy.blog}</a></>}
-      <SupportLinks language={language} />
+      <SupportLinks language={language} india={india} />
       {isHome && <a href="/legal/terms.html">{homepage.terms}</a>}
     </footer>
     {isHome && <p className="chat-landing-age">{homepage.homeAgeNote}</p>}

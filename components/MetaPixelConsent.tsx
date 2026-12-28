@@ -29,8 +29,8 @@ const texts = {
   }
 };
 
-export default function MetaPixelConsent({ language }: { language: string }) {
-  const copy = texts[language as keyof typeof texts] || texts.en;
+export default function MetaPixelConsent({ language, localized }: { language: string; localized?: typeof texts.en }) {
+  const copy = localized || texts[language as keyof typeof texts] || texts.en;
   const [choice, setChoice] = useState<Choice>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {

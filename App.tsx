@@ -8,9 +8,9 @@ import IntentPage from './components/IntentPage';
 import MetaPixelConsent from './components/MetaPixelConsent';
 import SiteSupport from './components/SiteSupport';
 
-export default function App({ page, initial, challenge, slug, language = 'ur', profile, city, country, cities, profiles, siblings, copy, lang, guides, blogContent, intent, reportedProfile, renderedAt }: any) {
+export default function App({ page, initial, challenge, slug, language = 'ur', profile, city, country, cities, profiles, siblings, copy, lang, guides, blogContent, intent, reportedProfile, renderedAt, india }: any) {
   if (page === 'login') return <Login unavailable={false} challenge={challenge} />;
-  if (page === 'support') return <SiteSupport language={language} reportedProfile={reportedProfile} />;
+  if (page === 'support') return <SiteSupport language={language} reportedProfile={reportedProfile} india={india} />;
   if (page === 'profile') return <><ProfilePage profile={profile} city={city} lang={lang || 'ur'} settings={initial?.settings} /><VisitorTracker /></>;
   if (page === 'region') return <><RegionPage guides={guides} copy={copy} city={city} profiles={profiles} siblings={siblings} lang={lang || 'ur'} /><VisitorTracker /></>;
   if (page === 'country') return <><CountryPage copy={copy} country={country} cities={cities} profiles={profiles} lang={lang || 'ur'} /><VisitorTracker /></>;
@@ -22,10 +22,11 @@ export default function App({ page, initial, challenge, slug, language = 'ur', p
         initialError={false}
         blogMode={page === 'article' ? 'article' : page === 'blog' ? 'listing' : 'hidden'}
         blogContent={blogContent}
-        blogLanguage={language}
+        blogLanguage={india && !['ur','en'].includes(language) ? 'en' : language}
+        india={india}
         renderedAt={renderedAt}
       />
-      {page === 'home' && <MetaPixelConsent language={language} />}
+      {page === 'home' && <MetaPixelConsent language={language} localized={india?.consent} />}
       <VisitorTracker />
     </>
   );
