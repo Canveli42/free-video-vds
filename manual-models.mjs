@@ -89,8 +89,7 @@ function selectManual(db, displayed, exists, now) {
   for (const m of models) {
     const usable=!!(m.file&&free.delete(m.file)&&exists(m.file));
     if (usable && policy) {
-      // Only the common scheduler rotates an approved card. An unreviewed
-      // draft must keep the exact image that the moderator is reviewing.
+      // The common scheduler rotates cards that already have a usable photo.
       continue;
     }
     if (m.round !== round || !usable) {
@@ -157,8 +156,6 @@ function changeManual(db, body, profileDestination) {
     if (dest.protocol !== 'https:' || dest.href.length > 2048) return invalid('Bağlantı HTTPS olmalı.');
     const key=targetKey(dest.href);
     if (!key) return invalid('Geçerli bir telefon veya HTTPS adresi gir.');
-    const existing=db.prepare("SELECT json_extract(data,'$.link') AS link FROM records WHERE kind='manual_profile' OR (kind='profile' AND COALESCE(json_extract(data,'$.visible'),1)=1)").all();
-    if (existing.some(p=>targetKey(p.link)===key)) return invalid('Bu bağlantı başka bir kartta kayıtlı. Mevcut kartı kontrol et.',409);
     const actionType = whatsapp.has(dest.hostname) ? 'whatsapp' : 'click';
     const id = 'manual-' + randomUUID();
     const record = {_id:id, title, link:dest.href, actionType, manual:true, visible:true, order:Date.now(), consentAt:Date.now()};

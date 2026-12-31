@@ -2,11 +2,10 @@ import { uploadPhoto } from '../lib/photo-upload.mjs';
 import TrafficSources from './TrafficSources';
 import SystemHealth from './SystemHealth';
 import SupportInbox from './SupportInbox';
-import ManualModels, { PublicationStatus, PublicationReview, ReviewButton, type ManualProfile, type Permission } from './ManualModels';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ManualModels, { PublicationStatus, type ManualProfile } from './ManualModels';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GalleryData } from './Gallery';
 import { profileDestination } from '../lib/profile-link';
-import { targetKey } from '../lib/card-target.mjs';
 function contactLabel(value: string): string {
   const raw = value.trim();
   if (!raw) return 'Bağlantı eklenmedi';
@@ -32,32 +31,43 @@ type SyncInfo = {
   lastRun: number; lastSuccess: number; lastCount: number; failedRounds: number; reason?: string; code?: string | number;
   lastComplete: number; nextAttempt: number; stale: boolean; feedMode: 'json' | 'html' | 'disabled';
 };
-type DetachedLock = { escortId: string; name: string; locked: true };
+type DetachedLock = { escortId: string; name: string; locked: true; lastSeen: number; suffix: string; version: string };
 function timeLabel(stamp: number) {
   return stamp > 0 && Number.isFinite(new Date(stamp).getTime())
     ? new Date(stamp).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     : 'Kayıt yok';
 }
 function SourceSummary({ info, loading }: { info?: SyncInfo; loading: boolean }) {
-  if (!info) return <p className="hint">{loading ? 'Kaynak bilgisi yükleniyor…' : 'Kaynak bilgisi alınamadı.'}</p>;
-  const failed = info.failedRounds > 0 || !!info.reason || (!!info.code && Number(info.code) !== 200);
-  const disabled = info.feedMode === 'disabled';
-  return <>
-    <p className="hint">
-      Kaynak · <strong>{{ json: 'JSON', html: 'HTML', disabled: 'Kapalı' }[info.feedMode] || 'Bilinmiyor'}</strong> · Türkiye saati
-      <br/>Son başarılı liste · <strong>{timeLabel(info.lastSuccess)}</strong>{info.lastSuccess > 0 && info.lastCount > 0 ? ' · ' + info.lastCount + ' ilan' : ''}
-      <br/>Son tam güncelleme · <strong>{timeLabel(info.lastComplete)}</strong>
-      <br/>Son deneme · {timeLabel(info.lastRun)}
-      {!disabled && info.nextAttempt > 0 && <> · Sonraki deneme · {timeLabel(info.nextAttempt)}</>}
-    </p>
-    {disabled ? <p className="manual-error" role="status">Otomatik veri çekme kapalı. {info.reason}</p> :
-      info.stale && <p className="manual-error" role="alert">Tam güncelleme {info.lastComplete ? 'gecikti' : 'henüz doğrulanmadı'}. Liste alınsa bile profil ayrıntıları eski olabilir.</p>}
-    {!disabled && failed && <div className="manual-error" role="status">
-      {info?.failedRounds ? 'Art arda ' + info.failedRounds + ' denemede liste alınamadı. ' : info?.reason ? '' : 'Kaynak listesi alınamadı. '}
-      {info?.reason}{info?.code && Number(info.code) !== 200 ? ' · HTTP ' + info.code : ''}
-    </div>}
-  </>;
+  const disabled = info?.feedMode === 'disabled';
+  const failed = !!info && (info.failedRounds > 0 || !!info.reason || Number(info.code) >= 400);
+  const status = !info ? (loading ? 'Yükleniyor…' : 'Bilgi alınamadı') : disabled ? 'Kapalı' :
+    Number(info.code) === 403 ? 'Erişim reddedildi · 403' : failed ? 'Güncellenemedi' : info.stale ? 'Güncelleme gecikti' : 'Güncel';
+  return <div className="fv-source-strip">
+    <div className="fv-source-main">
+      <h2 id="source-title">Otomatik kaynak</h2>
+      <span className={'fv-source-badge' + (disabled || failed || info?.stale || !info ? ' delayed' : '')} role="status">{status}</span>
+    </div>
+    {info && <div className="fv-source-last">Son başarılı liste <b>{timeLabel(info.lastSuccess)}</b>
+      {info.lastSuccess > 0 && info.lastCount > 0 ? <span> · {info.lastCount} ilan</span> : null}</div>}
+  </div>;
 }
+
+function SourceInfo({ info }: { info?: SyncInfo }) {
+  if (!info) return null;
+  return <details className="fv-source-info">
+    <summary>Teknik ayrıntılar</summary>
+    <dl>
+      <div><dt>Kaynak</dt><dd>{{ json:'JSON', html:'HTML', disabled:'Kapalı' }[info.feedMode] || '—'}</dd></div>
+      <div><dt>Son deneme (TSİ)</dt><dd>{timeLabel(info.lastRun)}</dd></div>
+      <div><dt>Son tam güncelleme</dt><dd>{timeLabel(info.lastComplete)}</dd></div>
+      <div><dt>Başarısız deneme</dt><dd>{info.failedRounds || 0}</dd></div>
+      {info.feedMode !== 'disabled' && info.nextAttempt > Date.now() &&
+        <div><dt>Yeniden deneme (TSİ)</dt><dd>{timeLabel(info.nextAttempt)}</dd></div>}
+    </dl>
+    {info.reason && <p className="hint">{info.reason}{Number(info.code) >= 400 && ' (HTTP ' + info.code + ')'}</p>}
+  </details>;
+}
+
 export default function Admin({ initial }: { initial: GalleryData & { homeNames: HomeNames } }) {
   const [uploadStatus, setUploadStatus] = useState('');
   const [profiles, setProfiles] = useState(initial.profiles);
@@ -84,13 +94,12 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
   const [manualError, setManualError] = useState(false);
   const [locks, setLocks] = useState<Record<string, boolean>>({});
   const [detachedLocks, setDetachedLocks] = useState<DetachedLock[]>([]);
-  const [permissions, setPermissions] = useState(new Map<string, Permission>());
-  const [reviewing, setReviewing] = useState<Permission | null>(null);
   const [pending, setPending] = useState<number>();
   const [excluded, setExcluded] = useState<Record<string, string>>();
   const [syncInfo, setSyncInfo] = useState<SyncInfo>();
   const [switching, setSwitching] = useState('');
   const switchingRef = useRef(false);
+  const [archiveError, setArchiveError] = useState('');
   const [switchError, setSwitchError] = useState('');
   const revision = useRef(0);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -100,20 +109,6 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
     setRefreshKey(revision.current);
     setExcluded(undefined);
   }, []);
-  const targets = useMemo(() => {
-    const map = new Map<string, { _id: string; title: string }[]>();
-    const active = profiles.filter(p => p.visible !== false && !locks[p._id]);
-    for (const p of [...active, ...(manualProfiles || [])]) {
-      const key = targetKey(p.link);
-      if (!key) continue;
-      const group = map.get(key) || [];
-      group.push(p);
-      map.set(key, group);
-    }
-    return map;
-  }, [profiles, manualProfiles, locks]);
-  const review = { permissions, disabled: clickError || !excluded, open: setReviewing };
-  const currentReview = reviewing && permissions.get(reviewing.id);
   const [events, setEvents] = useState<{ id: number; kind: string; detail: string | null; created_at: number; name: string | null }[]>([]);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportTotal, setReportTotal] = useState(0);
@@ -164,7 +159,6 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
         if (sourceLocks) setLocks(sourceLocks);
         setDetachedLocks(next.detachedLocks || []);
         setPending(next.supportPending);
-        setPermissions(new Map((next.permissions || []).map((row: Permission) => [row.id, row])));
         setExcluded(next.excluded);
         setSyncInfo(next.syncInfo);
         setClickError(!sourceLocks);
@@ -187,12 +181,34 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
     };
   }, [refreshKey]);
 
+  async function deleteDetached(item: DetachedLock) {
+    if (switchingRef.current || clickError) return;
+    const label = item.name || item.escortId;
+    if (!window.confirm('“' + label + '” için eski kayıt ve kilit silinsin mi? İlan kaynağa yeniden eklenirse siteye geri gelebilir. Bu işlem geri alınamaz.')) return;
+    switchingRef.current = true;
+    setSwitching(item.escortId);
+    setArchiveError('');
+    setNotice('');
+    try {
+      await manage({ action: 'deleteDetached', escortId: item.escortId, version: item.version, confirmed: true });
+      setDetachedLocks(old => old.filter(row => row.escortId !== item.escortId));
+      setNotice(label + ' için eski kayıt silindi.');
+    } catch (err) {
+      setArchiveError((err as Error).message || 'Kayıt silinemedi.');
+    } finally {
+      switchingRef.current = false;
+      setSwitching('');
+      refresh();
+    }
+  }
+
   async function toggleSource(profileId: string, name: string, locked: boolean, detached = false) {
     if (switchingRef.current) return;
-    if (detached && !window.confirm('“' + (name || profileId) + '” şu an listede yok. Kilit kaldırılırsa kart kaynağa döndüğünde geçerli yayın izniyle gösterilebilir. Kilit kaldırılsın mı?')) return;
+    if (detached && !window.confirm('“' + (name || profileId) + '” şu an listede yok. Kilit kaldırılırsa kart kaynağa döndüğünde yeniden gösterilebilir. Kilit kaldırılsın mı?')) return;
     switchingRef.current = true;
     setSwitching(profileId);
     setSwitchError('');
+    setArchiveError('');
     setNotice('');
     try {
       const target = detached ? { escortId: profileId } : { profileId };
@@ -205,7 +221,7 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
       }
       setNotice((name || 'Profil') + (next.locked ? ' kapatıldı.' : ' için kilit kaldırıldı.'));
     } catch (err) {
-      setSwitchError((err as Error).message || 'Kart durumu değiştirilemedi.');
+      (detached ? setArchiveError : setSwitchError)((err as Error).message || 'Kart durumu değiştirilemedi.');
     } finally {
       switchingRef.current = false;
       setSwitching('');
@@ -259,6 +275,7 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
   return <>
     {notice && <div className="notice" role="status">{notice}</div>}
     <main className="admin-shell">
+      <style>{'.admin-shell .fv-source{padding:17px 21px;min-width:0}.fv-source-strip,.fv-source-main,.fv-folds,.fv-old-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.fv-source-strip{justify-content:space-between}.admin-shell .fv-source-main h2{margin:0;font-size:18px;line-height:1.4}.fv-source-badge,.fv-archive summary span{font-size:12px;line-height:1.5;padding:3px 9px;border-radius:20px;background:#153829;color:#acf1c6;font-weight:600}.fv-source-badge.delayed{color:#ffd39c;background:#372816}.fv-source-last{color:#c7c7ca;font-size:14px}.fv-source-last b{color:#f5f5f5;font-weight:600}.fv-folds{gap:8px 24px;margin-top:12px;align-items:flex-start}.admin-shell .fv-folds details{margin:0;min-width:0;max-width:100%}.fv-folds details[open]{flex-basis:100%}.admin-shell .fv-folds summary,.admin-shell .fv-archive summary{cursor:pointer;display:list-item;color:#b8b9bc;font-size:14px;line-height:1.6;font-weight:500;padding:3px 0}.fv-folds summary::marker,.fv-archive summary::marker{color:#909195;font-size:.86em}.admin-shell .fv-folds summary:hover,.admin-shell .fv-archive summary:hover{color:white}.fv-source-info dl{display:flex;flex-wrap:wrap;gap:14px 28px;margin:13px 0 9px}.fv-source-info dt,.fv-old-info small{color:#a9acb1;font-size:13px}.fv-source-info dd{margin:4px 0 0;font-size:14px}.fv-archive{margin:20px 0 10px;padding:12px 3px;border-top:1px solid #333}.fv-archive summary span{margin-left:5px;color:#c8c8cc;background:#292a2c}.fv-archive ul{padding:0;margin:0;list-style:none}.fv-archive li{border-top:1px solid #303031;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:13px 0}.fv-old-info{display:grid;gap:4px;font-size:15px;overflow-wrap:anywhere}.fv-old-actions{gap:8px}.admin-shell .fv-old-actions button{background:#202020;border:1px solid #464646;color:#e2e2e2;font-size:14px;min-height:38px;padding:7px 14px;border-radius:7px;cursor:pointer}.admin-shell .fv-old-actions .fv-remove{color:#ffa8ab;border-color:#704244;background:#2c1a1c}.admin-shell .fv-old-actions button:hover{border-color:currentColor}.admin-shell .fv-old-actions button:disabled{opacity:.5;cursor:default}@media(max-width:570px){.admin-shell .fv-source{padding:14px}.fv-source-main,.fv-folds{gap:6px 12px}.fv-source-last{font-size:13px}.fv-old-actions button{flex:auto}.fv-old-actions{width:100%}.admin-shell .fv-old-actions button{min-height:42px}.fv-source-info dl{gap:13px 19px}.fv-folds .report-item{grid-template-columns:auto minmax(0,1fr);gap:5px 12px}.fv-folds .report-name,.fv-folds .report-detail{grid-column:1/-1;overflow-wrap:anywhere}}'}</style>
       <header className="admin-top">
         <div><span className="eyebrow">CAS Ajansı / Casper</span><h1>Yönetim paneli</h1></div>
         <div className="admin-actions">
@@ -276,16 +293,16 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
         <div className="visitor-metric visitor-metric-live"><span><i aria-hidden="true"/>Aktif</span><strong>{metrics?.activeNow ?? '—'}</strong></div>
       </section>
       {metricsError && <p className="status error" role="status">{metricsError}</p>}
-      {metrics && <p className="visitor-metrics-note">Son sorgu: {new Date(metrics.asOf).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })} · Son ziyaret kaydı: {metrics.lastRecordedAt ? new Date(metrics.lastRecordedAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : 'Henüz yok'}</p>}
-      <p className="visitor-metrics-note">Panelin anonim ziyaretçi sayımı · Aktif: son 5 dk içinde siteyi açık tutan ziyaretçi tahmini · Gün başlangıcı Türkiye saatine göredir.</p>
-
-      <SupportInbox manage={manage} pending={pending} onChange={refresh}/>
-      <section className="panel" aria-labelledby="source-title">
-        <h2 id="source-title">Otomatik kaynak takibi</h2>
+      {metrics && <p className="visitor-metrics-note" title="Aktif ziyaretçi sayısı son 5 dakikayı kapsar. Saatler Türkiye saatidir.">
+        Güncellendi {new Date(metrics.asOf).toLocaleTimeString('tr-TR', {timeZone:'Europe/Istanbul'})} · Son ziyaret {metrics.lastRecordedAt ? new Date(metrics.lastRecordedAt).toLocaleString('tr-TR', {timeZone:'Europe/Istanbul'}) : 'Henüz yok'}
+      </p>}
+      <section className="panel fv-source" aria-labelledby="source-title">
         <SourceSummary info={syncInfo} loading={!clickStats && !clickError}/>
         {clickError && <p className="manual-error" role="alert">Kartlar ve kaynak durumu yenilenemedi. Görünen bilgiler eski olabilir. <button className="text-button" type="button" onClick={refresh}>Tekrar dene</button></p>}
+        <div className="fv-folds">
+        <SourceInfo info={syncInfo}/>
         <details className="source-report" onToggle={e => setReportOpen(e.currentTarget.open)}>
-          <summary><span>Son 7 günün raporu</span><small>Otomatik ilanlarda ekleme, kaldırma, ad, numara ve fotoğraf değişiklikleri</small></summary>
+          <summary>Son 7 günün raporu</summary>
           {reportError && <p className="manual-error" role="alert">Rapor güncellenemedi. Liste yeniden kontrol edilecek.</p>}
           {clearError && <p className="manual-error" role="alert">{clearError}</p>}
           {reportLoaded ? <div className="report-tools" style={{ flexWrap: 'wrap' }}>
@@ -305,32 +322,16 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
             {e.detail && <span className="report-detail" dir="ltr">{e.detail}</span>}
           </li>)}</ul>}
         </details>
-        {!!detachedLocks.length && <details className="source-report">
-          <summary><span>Listede olmayan kilitli kartlar ({detachedLocks.length})</span>
-            <small>Kilit kaldırıldığında yayın izni kontrolü devam eder.</small></summary>
-          <ul className="support-messages">{detachedLocks.map(item => <li key={item.escortId}>
-            <div><bdi>{item.name || 'İsimsiz profil'}</bdi> · <bdi>{item.escortId}</bdi></div>
-            <button className="button" type="button" disabled={!!switching || clickError}
-              onClick={() => void toggleSource(item.escortId, item.name, true, true)}>Kilidi kaldır</button>
-          </li>)}</ul>
-        </details>}
+        </div>
         {switchError && <p className="manual-error" role="alert">{switchError}</p>}
       </section>
-      {reviewing && <PublicationReview item={reviewing} onClose={() => setReviewing(null)}
-        stale={review.disabled || currentReview?.version !== reviewing.version || currentReview?.approved !== reviewing.approved}
-        save={async approve => {
-          try {
-            await manage({ action: 'publicationReview', id: reviewing.id, version: reviewing.version, approve, confirmed: true });
-            setNotice(approve ? 'Yayın izni kaydedildi.' : 'Yayın izni geri çekildi.');
-          } finally { refresh(); }
-        }}/>}
       <ManualModels manage={manage} models={manualProfiles} setModels={setManualProfiles} clickStats={clickStats}
-        homeNames={homeNames} refresh={refresh} loadError={manualError} targets={targets} excluded={excluded} review={review}/>
+        homeNames={homeNames} refresh={refresh} loadError={manualError} excluded={excluded}/>
       <section className="profile-manager" aria-labelledby="profiles-title">
         <div className="row-heading">
           <h2 id="profiles-title">Otomatik profil kartları ({profiles.length})</h2>
         </div>
-        <p className="hint">Kaynak adının altında ana sayfada görünen ad yer alır. Açık ve kapalı bilgisi kartın kilidini gösterir. Yeni veya değişen iletişim adresi ayrı yayın izni bekler. Aynı bağlantıya giden kartlardan yalnızca biri yayımlanır.</p>
+        <p className="hint">Kaynak adının altında ana sayfada görünen ad yer alır. Açık ve kapalı bilgisi kartın kilidini gösterir.</p>
         <div className="profile-switcher" role="group" aria-label="Otomatik profiller">
           {profiles.map((profile, index) => ({ profile, index })).sort((a, b) =>
             Number(!!locks[a.profile._id]) - Number(!!locks[b.profile._id]) ||
@@ -350,8 +351,7 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
                 {homeNames[id] && <small className="profile-tab-home-name"><bdi>{homeNames[id]}</bdi></small>}
                 <small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small>
               </button>
-              {!locked && <PublicationStatus id={id} link={profile.link} targets={targets} excluded={excluded}/>}
-              <ReviewButton id={id} review={review}/>
+              {!locked && <PublicationStatus id={id} excluded={excluded}/>}
               {id.startsWith('src') && <button type="button" className={`profile-tab-lock${locked ? ' on' : ''}`}
                 aria-label={profile.title + (locked ? ' kartını aç' : ' kartını kapat')}
                 title={locked ? 'Kartın kilidini kaldır' : 'Kartı geçici olarak kapat'}
@@ -400,6 +400,23 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
       </details>
       <TrafficSources/>
       <SystemHealth syncInfo={syncInfo}/>
+      <SupportInbox manage={manage} pending={pending} onChange={refresh}/>
+      {!!detachedLocks.length && <details className="fv-archive">
+        <summary>Eski kilitli kartlar <span>{detachedLocks.length}</span></summary>
+        <p className="hint">Bunlar artık kaynak listesinde görünmeyen ilanlar. Silersen kilit de kalkar ve ilan kaynağa döndüğünde yeniden eklenebilir.</p>
+        <ul>{detachedLocks.map(item => <li key={item.escortId}>
+          <div className="fv-old-info"><strong><bdi>{item.name || 'İsimsiz ilan'}</bdi></strong>
+            <small>{item.suffix ? '•••• ' + item.suffix + ' · ' : ''}Son görülme {timeLabel(item.lastSeen)}</small>
+          </div>
+          <div className="fv-old-actions">
+            <button type="button" disabled={!!switching || clickError} aria-label={(item.name || item.escortId) + ' kilidini kaldır'}
+              onClick={() => void toggleSource(item.escortId, item.name, true, true)}>Kilidi kaldır</button>
+            <button type="button" className="fv-remove" disabled={!!switching || clickError || !item.version}
+              aria-label={(item.name || item.escortId) + ' eski kaydını sil'} onClick={() => void deleteDetached(item)}>Sil</button>
+          </div>
+        </li>)}</ul>
+        {archiveError && <p className="manual-error" role="alert">{archiveError}</p>}
+      </details>}
     </main>
   </>;
 }

@@ -66,7 +66,7 @@ export function cardSelection(profiles,includeManual=true){
  const pool=[...profiles,...(manual||[])];
  const {allowed}=publicationState(db);
  const {cards,excluded}=partitionCards(pool.filter(allowed));
- for(const p of pool)if(p.visible!==false&&!allowed(p))excluded[p._id]='Yayın onayı bekliyor';
+ for(const p of pool)if(p.visible!==false&&!allowed(p))excluded[p._id]='Kart kapalı veya bilgiler eksik';
  return {cards,excluded,manual};
 }
 export function publishedCard(id){

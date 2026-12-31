@@ -10,7 +10,7 @@ import {campaignStats,saveCampaignSpend} from './campaign-stats.mjs';
 import {setupTraffic,recordSource,sourceReport,contactSource} from './traffic.mjs';
 import {Worker} from 'node:worker_threads';
 import './sources/events.mjs';
-import {permissionRows,reviewPublication,publicContact} from './lib/publication.mjs';
+import {publicContact} from './lib/publication.mjs';
 import {publishedCard} from './storage.mjs';
 import express from 'express';
 import {createOperations} from './operations.mjs';
@@ -175,6 +175,16 @@ function sourceStatus(){
  const reason=reasons[config.last_failure_reason]||(failedRounds?'Mevcut kartlar korunuyor.':'');
  return {feedMode,lastComplete,stale:!lastComplete||Date.now()-lastComplete>7200000,nextAttempt:feedMode==='disabled'?0:Number(config.next_retry_at)||0,lastRun:stamp||0,lastSuccess,lastCount,failedRounds,reason,code:Number(config.last_status)||undefined};
 }
+// Only records detached from both the gallery and the photo pool can be removed.
+const detachedWhere="s.source='escortnews' AND s.locked=1 AND s.profile_id IS NULL AND s.photo_id IS NULL AND s.auto_hidden=1 AND s.missing_since IS NOT NULL AND NOT EXISTS(SELECT 1 FROM records r WHERE r.id='src'||s.escort_id) AND NOT EXISTS(SELECT 1 FROM photo_pool p WHERE p.profile_id=s.escort_id)";
+const detachedSelect="SELECT s.escort_id AS escortId,s.name,s.phone,s.first_seen,s.last_seen,s.missing_since FROM source_profiles s WHERE "+detachedWhere;
+const detachedVersion=row=>sign('detached:'+JSON.stringify(row));
+function detachedCards(){
+ return db.prepare(detachedSelect+' ORDER BY s.last_seen DESC,s.escort_id').all().map(row=>({
+   escortId:row.escortId,name:row.name,locked:true,lastSeen:row.last_seen,
+   suffix:String(row.phone||'').replace(/[^0-9]/g,'').slice(-4),version:detachedVersion(row)
+ }));
+}
 function sourceLocks(){
  return Object.fromEntries(db.prepare('SELECT profile_id,locked FROM source_profiles WHERE profile_id IS NOT NULL').all().map(r=>[r.profile_id,!!r.locked]));
 }
@@ -283,10 +293,6 @@ app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body|
    const change=db.prepare('DELETE FROM source_changes WHERE id<=? AND created_at>=?').run(b.throughId,Date.now()-604800000);
    return res.json({ok:true,removed:change.changes});
  }
- if(b.action==='publicationReview'){
-   const status=reviewPublication(db,b);
-   return res.status(status).json(status===200?{ok:true}:{error:status===409?'Kayıt değişti. Yenileyip tekrar kontrol et.':'Yayın izni kaydedilemedi. Bağlantıyı, fotoğrafı ve görünürlüğü kontrol et.'});
- }
  if(b.action==='supportInbox')return res.json(support.page(b.before));
  if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}
  if(b.action==='health'){
@@ -319,12 +325,28 @@ if(b.action==='clickStats'){
  const {profiles}=gallery();
  const {cards,manual,excluded}=cardSelection(profiles);
  return res.json({...clickStats(),profiles,homeNames:namesFor(cards),manualProfiles:manual,
-   permissions:permissionRows(db),supportPending:support.pending(),
-   detachedLocks:db.prepare("SELECT escort_id AS escortId,name FROM source_profiles WHERE profile_id IS NULL AND locked=1 ORDER BY escort_id").all().map(r=>({...r,locked:true})),
+   supportPending:support.pending(),
+   detachedLocks:detachedCards(),
    locks:sourceLocks(),excluded,syncInfo:sourceStatus()});
 }
 if(b.action==='sourceLocks'){
  return res.json({locks:sourceLocks()});
+}
+if(b.action==='deleteDetached'){
+ if(b.confirmed!==true||typeof b.escortId!=='string'||!b.escortId||typeof b.version!=='string')
+   return res.status(400).json({error:'Silmek istediğin kaydı doğrula.'});
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  const row=db.prepare(detachedSelect+' AND s.escort_id=?').get(b.escortId);
+  if(!row||detachedVersion(row)!==b.version){
+   db.exec('ROLLBACK');
+   return res.status(409).json({error:'Kayıt değişti. Listeyi yenileyip tekrar kontrol et.'});
+  }
+  const result=db.prepare('DELETE FROM source_profiles AS s WHERE s.escort_id=? AND '+detachedWhere).run(b.escortId);
+  if(result.changes!==1)throw Error('Kayıt silinemedi.');
+  db.exec('COMMIT');
+  return res.json({ok:true});
+ }catch(error){if(db.isTransaction)db.exec('ROLLBACK');throw error}
 }
 if(b.action==='sourceToggle'){
  let on;

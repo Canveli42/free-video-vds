@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {partitionCards} from './lib/card-target.mjs';
+import {manageManual} from './manual-models.mjs';
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -108,9 +110,20 @@ test('sync updates only complete approved-source snapshots and acknowledges only
   assert.equal(get('listing_fails'),'4');
   assert.equal(get('last_success'),'7');
   process.env.SOURCE_HTML_AUTHORIZED='1';
+  // Neither an old 403 nor a new 403 without Retry-After skips a timer tick.
+  const originalResponse=response;
+  response=()=>new Response(null,{status:403});
+  set('listing_fails',37);
   await run();
-  assert.equal(requests.length,0);
+  assert.equal(requests.length,1);
   assert.equal(get('last_failure_reason'),'blocked');
+  assert.equal(get('next_retry_at'),'0');
+  await run();
+  assert.equal(requests.length,2);
+  assert.equal(get('next_retry_at'),'0');
+  assert.equal(get('last_success'),'7');
+  requests.length=0;
+  response=originalResponse;
   delete process.env.SOURCE_HTML_AUTHORIZED;
   process.env.SOURCE_FEED_URL=endpoint.href;
   process.env.SOURCE_FEED_TOKEN=token;
@@ -126,7 +139,7 @@ test('sync updates only complete approved-source snapshots and acknowledges only
   assert.equal(get('last_success'),get('last_listing'));
   assert.equal(get('listing_fails'),'0');
   assert.equal(records().length,2);
-  assert.equal(publicationState(db).allowed(read('src1')),false);
+  assert.equal(publicationState(db).allowed(read('src1')),true);
   assert.equal(queued().length,2);
   assert.ok(!existsSync(join(dir,'.source-sync-lock')));
   const saved=records(),before=profiles(),stamp=get('last_success');
@@ -170,7 +183,8 @@ test('sync updates only complete approved-source snapshots and acknowledges only
   assert.equal(get('last_failure_reason'),'');
   assert.equal(read('src2').title,'Test 2');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM publication_grants').get().n,0);
-  assert.ok(!publicationState(db).allowed(read('src1')));
+  assert.ok(publicationState(db).allowed(read('src1')));
+  assert.ok(!publicationState(db).allowed(read('src2')));
   assert.ok(read('src1').link.endsWith('12025550109'));
   const recent=db.prepare("SELECT detail FROM source_changes WHERE kind='phone'").get();
   assert.doesNotMatch(recent.detail,/\d/);
@@ -247,4 +261,24 @@ test('sync updates only complete approved-source snapshots and acknowledges only
   assert.equal(requests.length,start+1);
   assert.equal(get('last_failure_reason'),'config');
   assert.ok(requests.every(r=>!r.locked));
+});
+
+test('distinct IDs can share a target without reopening any locked card',()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec("CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT,data TEXT);CREATE TABLE source_profiles(profile_id TEXT,source TEXT,locked INTEGER,auto_hidden INTEGER,phone TEXT);CREATE TABLE photo_pool(file TEXT,in_use INTEGER,profile_id TEXT);CREATE TABLE source_config(key TEXT,value TEXT);CREATE TABLE clicks(profile_id TEXT,total INTEGER,day TEXT)");
+ setupPublication(db);
+ const make=(id,locked)=>{const p={_id:id,age:31,title:id,photo:'/images/pool/t/'+id+'.jpg',link:'https://wa.me/12025550101',visible:true,actionType:'whatsapp'};db.prepare("INSERT INTO records VALUES(?,'profile',?)").run(id,JSON.stringify(p));db.prepare("INSERT INTO source_profiles VALUES(?,'escortnews',?,0,'12025550101')").run(id,locked);return p;};
+ const first=make('src1',0),second=make('src2',0),off=make('src3',1);
+ const rows=[first,second,off],active=()=>partitionCards(rows.filter(publicationState(db).allowed)).cards.map(p=>p._id);
+ assert.deepEqual(active(),['src1','src2']);
+ assert.deepEqual(partitionCards([first,{...second,visible:false}]).cards,[first]);
+ assert.deepEqual(partitionCards([first,{...second,link:'https://api.whatsapp.com/send?phone=12025550101'}]).cards.length,2);
+ assert.equal(publicationState(db).allowed({...first,age:17}),false);
+ db.exec("INSERT INTO publication_grants VALUES('src1','denied',0,1,'test')");
+ assert.deepEqual(active(),['src2']);
+ const req={action:'manualCreate',title:'Another listing',link:first.link,consent:true};
+ assert.equal(manageManual(db,req,x=>x).status,200);
+ assert.equal(manageManual(db,{...req,title:'Third listing'},x=>x).status,200);
+ assert.equal(manageManual(db,req,x=>x).status,409);
+ db.close();
 });

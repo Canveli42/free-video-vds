@@ -81,8 +81,7 @@ function borrow(pid,reserved){
 const linkFor=phone=>'https://api.whatsapp.com/send?phone='+String(phone).replace(/\D/g,'');
 
 function ensureProfile(row,reserved){
-  // Drafts still require separate publication approval. A source entry can
-  // neither unlock a record nor restore an explicitly hidden profile.
+  // Source refreshes never unlock a card or override an explicit hide.
   if(row.profile_id&&getRec(row.profile_id))return row.profile_id;
   if(row.locked||!row.name||!row.phone||!adultAge(row.age))return null;
   const id='src'+row.escort_id;
@@ -219,7 +218,6 @@ function orderProfiles(now){
   return profiles.length;
 }
 
-const day=86400000;
 function recordAttempt(mode,now,status,count,failed=0){
   setCfg('feed_mode',mode);
   setCfg('last_run',now+':'+count);
@@ -235,14 +233,14 @@ function recordFailure(mode,{reason='detail',status=0,cards,failed=0,retryAt=0})
   const fails=sourceWrite(()=>{
     const now=Date.now();
     const n=(Number(cfg('listing_fails'))||0)+1;
-    const blocked=reason==='blocked'||reason==='consent';
-    const delay=blocked?day:Math.min(day,900000*2**Math.min(n-1,7));
     recordAttempt(mode,now,status,cards?.length||0,failed);
     setCfg('listing_fails',n);
     setCfg('last_failure_reason',reason);
     setCfg('retry_mode',mode);
     setCfg('retry_reason',reason);
-    setCfg('next_retry_at',Math.max(now+delay,retryAt));
+    // The existing timer schedules the next run. Only the upstream
+    // Retry-After header can postpone a scheduled request.
+    setCfg('next_retry_at',retryAt>now?retryAt:0);
     return n;
   });
   console.error('Senkron başarısız:',reason,'HTTP',status,'üst üste',fails,'önceki kayıtlar korunuyor');
@@ -251,17 +249,7 @@ function recordFailure(mode,{reason='detail',status=0,cards,failed=0,retryAt=0})
 }
 
 function prepareFeed(settings){
-  const mode=cfg('feed_mode');
-  // Honour a block recorded by the previous version, before backoff existed.
-  const prior=Number(cfg('last_run')?.split(':')[0])||0;
-  const legacyBlock=!mode&&[401,403,407,429].includes(Number(cfg('last_status')));
-  let next=Number(cfg('next_retry_at'))||0;
-  if(legacyBlock&&settings.mode!=='json'){
-    next=Math.max(next,prior+day);
-    setCfg('next_retry_at',next);
-    setCfg('retry_mode','html');
-    setCfg('retry_reason','blocked');
-  }
+  const next=Number(cfg('next_retry_at'))||0;
   if(settings.reason){
     setCfg('feed_mode',settings.mode);
     setCfg('last_failure_reason',settings.reason);
