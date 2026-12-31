@@ -6,7 +6,29 @@ import { siteUi } from '../lib/translations';
 
 import type { IndiaView } from './IndiaLanguage';
 export type PublicLanguage = keyof typeof supportCopy;
-export type PublicCard = { _id: string; title: string; photo: string; link: string };
+export type PublicCard = { _id: string; title: string; photo: string; link: string; manual?: boolean };
+const poolNote: Record<string,string> = {
+  tr:'Fotoğraflar havuzdan seçilir ve yazıştığınız kişiye ait olmayabilir.',
+  en:'Photos come from a shared collection and may not show the person you contact.',
+  ur:'تصاویر ایک مشترکہ مجموعے سے لی جاتی ہیں اور ممکن ہے یہ اس شخص کی نہ ہوں جس سے آپ رابطہ کرتے ہیں۔',
+  hi:'तस्वीरें एक साझा संग्रह से ली गई हैं। हो सकता है कि आप जिस व्यक्ति से बात करें, तस्वीर उसकी न हो।',
+  bn:'ছবিগুলো একটি যৌথ সংগ্রহ থেকে নেওয়া। আপনি যাঁর সঙ্গে কথা বলছেন, ছবিটি তাঁর না-ও হতে পারে।',
+  mr:'फोटो एका सामायिक संग्रहातून घेतले आहेत. तुम्ही ज्या व्यक्तीशी बोलता तिचा फोटो वेगळा असू शकतो.',
+  gu:'ફોટા એક સહિયારા સંગ્રહમાંથી લેવાય છે. તમે જે વ્યક્તિનો સંપર્ક કરો છો તેનો આ ફોટો ન પણ હોય.',
+  ta:'படங்கள் ஒரு பொதுத் தொகுப்பிலிருந்து எடுக்கப்பட்டவை. நீங்கள் தொடர்புகொள்பவரின் படம் வேறாக இருக்கலாம்.',
+  te:'ఫొటోలు ఉమ్మడి సేకరణ నుంచి తీసుకున్నవి. మీరు సంప్రదించే వ్యక్తి ఫొటో ఇది కాకపోవచ్చు.',
+  kn:'ಫೋಟೋಗಳನ್ನು ಹಂಚಿಕೆಯ ಸಂಗ್ರಹದಿಂದ ಆಯ್ಕೆ ಮಾಡಲಾಗಿದೆ. ನೀವು ಸಂಪರ್ಕಿಸುವ ವ್ಯಕ್ತಿಯ ಫೋಟೋ ಇದಾಗಿರದಿರಬಹುದು.',
+  ml:'ചിത്രങ്ങൾ ഒരു പൊതു ശേഖരത്തിൽ നിന്നുള്ളവയാണ്. നിങ്ങൾ ബന്ധപ്പെടുന്ന വ്യക്തിയുടെ ചിത്രമായിരിക്കണമെന്നില്ല.',
+  pa:'ਤਸਵੀਰਾਂ ਸਾਂਝੇ ਸੰਗ੍ਰਹਿ ਵਿੱਚੋਂ ਲਈਆਂ ਜਾਂਦੀਆਂ ਹਨ। ਹੋ ਸਕਦਾ ਹੈ ਤਸਵੀਰ ਉਸ ਵਿਅਕਤੀ ਦੀ ਨਾ ਹੋਵੇ ਜਿਸ ਨਾਲ ਤੁਸੀਂ ਗੱਲ ਕਰਦੇ ਹੋ।',
+  or:'ଫଟୋଗୁଡ଼ିକ ଏକ ସାଧାରଣ ସଂଗ୍ରହରୁ ନିଆଯାଇଛି। ଆପଣ ଯାହାଙ୍କ ସହ କଥା ହୁଅନ୍ତି, ଏହା ତାଙ୍କ ଫଟୋ ହୋଇ ନ ପାରେ।',
+  as:'ফটোবোৰ এটা উমৈহতীয়া সংগ্ৰহৰ পৰা লোৱা হয়। আপুনি যিজনৰ সৈতে কথা পাতে, ফটোখন তেওঁৰ নহ’বও পাৰে।'
+};
+const usesPool = (card: PublicCard) => card.photo?.startsWith('/images/pool/');
+const indicatorNote: Record<string, string> = {
+  tr: '“Çevrimiçi” etiketi ve yanındaki sayı örnektir. Gerçek bağlantı durumunu veya mesaj sayısını göstermez.',
+  en: 'The “Online” label and number are examples. They do not show actual online status or message counts.',
+  ur: 'آن لائن کا نشان اور اس کے ساتھ دیا گیا نمبر صرف مثال ہیں۔ یہ اصل آن لائن حالت یا پیغامات کی تعداد نہیں دکھاتے۔'
+};
 
 export function destination(value: string) {
   try {
@@ -21,6 +43,11 @@ export function WhatsAppIcon() {
 }
 
 const whatsappHosts = new Set(['wa.me', 'www.wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com', 'web.whatsapp.com']);
+
+export function hasWebLink(profile: PublicCard) {
+  const link = profile.manual && destination(profile.link);
+  return !!link && !whatsappHosts.has(new URL(link).hostname);
+}
 
 const CHAT_COUNT_INTERVAL_MS = 5 * 60 * 1000;
 const MIN_CHAT_COUNT = 9;
@@ -122,15 +149,22 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
       motion.removeEventListener('change', refresh);
     };
   }, [cards, whatsappOnly]);
+  const poolText = cards.some(usesPool) ? poolNote[india?.lang || language] || poolNote.en : '';
+  const demoText = whatsappOnly && !india && cards.some(p => p.photo && p.link)
+    ? indicatorNote[language] || indicatorNote.en : '';
   return <section className="chat-profiles" aria-label={copy.profiles}>
     {showHeading && <h2>{copy.profiles}</h2>}
+    {(poolText || demoText) && <p className={poolText ? 'chat-pool-note' : 'chat-indicator-note'} dir="auto">
+      {[poolText, demoText].filter(Boolean).join(' ')}
+    </p>}
     {cards.length === 0 && <p className="chat-profile-empty">{india?.ui.empty || siteUi[language].empty}</p>}
     <div className="chat-profile-grid" ref={grid}>
       {cards.map((profile, index) => {
-        const link = profile.photo || whatsappOnly ? destination(profile.link) : null;
+        const restrictToWhatsApp = whatsappOnly && !profile.manual;
+        const link = profile.photo || whatsappOnly || profile.manual ? destination(profile.link) : null;
         const whatsapp = link && whatsappHosts.has(new URL(link).hostname);
-        const href = whatsappOnly && !whatsapp ? null : link;
-        const action = whatsappOnly || whatsapp ? copy.whatsapp : copy.open;
+        const href = restrictToWhatsApp && !whatsapp ? null : link;
+        const action = restrictToWhatsApp || whatsapp ? copy.whatsapp : copy.open;
         const report = `${supportPath(india?.lang || language)}?profile=${encodeURIComponent(profile._id)}#contact`;
         return <article className="chat-profile-card" key={profile._id}>
           <div className="chat-profile-media">
@@ -138,7 +172,7 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
             {...imgAttrs(profile.photo, '(max-width: 520px) 46vw, 320px', 3 / 4)}
             loading={eager && index < 3 ? 'eager' : 'lazy'}
             fetchPriority={eager && index === 0 ? 'high' : undefined}
-            alt={profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
+            alt={usesPool(profile) ? '' : profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
             {whatsappOnly && !india && profile.photo && href && <div className="chat-card-stats" dir="ltr">
               <span className="chat-profile-online">{language === 'tr' ? 'Çevrimiçi' : 'Online'}</span>
               <span className="chat-card-demo" dir={language === 'ur' ? 'rtl' : 'ltr'}>
@@ -156,7 +190,13 @@ export default function PublicProfiles({ cards, language, eager = false, showRep
           </div>
           <div className="chat-profile-details">
             <h3 dir="auto">{profile.title}</h3>
-            {showReport && <a className="chat-profile-report" href={report} aria-label={`${profile.title} — ${copy.report}`}>{copy.report}</a>}
+            {showReport && <a className={whatsappOnly ? 'chat-report-flag' : 'chat-profile-report'} href={report}
+              title={copy.report} aria-label={`${profile.title} — ${copy.report}`}>
+              {whatsappOnly ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 21V4c5-5 9 5 15 0v11c-6 5-10-5-15 0"/>
+              </svg> : copy.report}
+            </a>}
           </div>
         </article>;
       })}

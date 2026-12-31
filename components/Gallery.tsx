@@ -5,10 +5,10 @@ import { languages, languageCopy, siteUi } from '../lib/translations';
 import { homeCopy, homePath, blogPath } from '../lib/public-language.mjs';
 import type { ReactNode } from 'react';
 import { supportCopy } from '../lib/support-copy.mjs';
-import PublicProfiles, { destination, type PublicLanguage } from './PublicProfiles';
+import PublicProfiles, { destination, hasWebLink, type PublicLanguage } from './PublicProfiles';
 import { useIndiaLabels, type IndiaView } from './IndiaLanguage';
 import { SupportLinks } from './SiteSupport';
-export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; actionType?: 'click' | 'whatsapp' };
+export type Profile = { _id: string; title: string; slug?: string; photo: string; link: string; order: number; visible: boolean; manual?: boolean; actionType?: 'click' | 'whatsapp' };
 export type GalleryData = { settings: { title: string; subtitle: string; pageTitle: string; backgroundColor: string; textColor: string; frameColor: string; useClick: boolean; adImage: string; adImageRatio: number; adLink: string }; profiles: Profile[] };
 export default function Gallery({ initial, initialError, blogMode = 'hidden', blogContent, blogLanguage = 'ur', renderedAt, india }: { india?: IndiaView; initial: GalleryData | null; initialError: boolean; blogMode?: 'hidden' | 'preview' | 'listing' | 'article'; blogContent?: ReactNode; blogLanguage?: 'ur' | 'en' | 'tr' | 'bn'; renderedAt?: number }) {
   const [data, setData] = useState(initial);
@@ -29,6 +29,10 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
   const visibleProfiles = data?.profiles.filter(profile => profile.visible) ?? [];
   const cards = visibleProfiles;
   const pageLanguage = india?.lang || language;
+  const hasExternalContact = isHome && cards.some(hasWebLink);
+  const contactHint = pageLanguage === 'tr' ? 'İletişim bağlantısını açmak için bir profile dokun'
+    : pageLanguage === 'en' ? 'Tap a profile to open its contact link'
+    : pageLanguage === 'ur' ? 'رابطے کا لنک کھولنے کے لیے کسی پروفائل پر ٹیپ کریں' : homepage.open;
   useEffect(() => { document.documentElement.lang = pageLanguage; document.documentElement.dir = direction; }, [pageLanguage, direction]);
   useIndiaLabels(india);
   useEffect(() => {
@@ -97,7 +101,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
           <span aria-hidden="true"> · </span>
           <strong>{cards.length} {cards.length === 1 ? homepage.oneProfile : homepage.manyProfiles}</strong>
         </p>
-        <PublicProfiles cards={cards} language={language} india={india} eager whatsappOnly showHeading={false} showReport={false} />
+        <PublicProfiles cards={cards} language={language} india={india} eager whatsappOnly showHeading={false} />
       </>}
     </main> : <>
       {data && <PublicProfiles cards={cards} language={language} />}
@@ -109,7 +113,7 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       {data?.settings.adImage && <div className="ad-slot" aria-label={ui.adSpace}>
         <span className="ad-badge">{copy.ads}</span>
         {data.settings.adImage && <a className="ad-image-link" href={destination(data.settings.adLink) || undefined} target={data.settings.adLink ? '_blank' : undefined} rel={data.settings.adLink ? 'sponsored nofollow noopener noreferrer' : undefined} referrerPolicy="no-referrer" aria-label={data.settings.adLink ? ui.openAd : ui.adSpace}>
-          <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio)} alt={ui.adSpace} loading="lazy" decoding="async"/>
+          <img {...imgAttrs(data.settings.adImage, '(max-width: 520px) 90vw, 640px', data.settings.adImageRatio > 0 ? 1 / data.settings.adImageRatio : 1)} alt={ui.adSpace} loading="lazy" decoding="async"/>
         </a>}
       </div>}
     </>}
@@ -118,8 +122,8 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       <SupportLinks language={language} india={india} />
       {isHome && <a href="/legal/terms.html">{homepage.terms}</a>}
     </footer>
-    {isHome && <p className="chat-landing-age">{homepage.homeAgeNote}</p>}
-    {isHome && cards.length > 0 && <p className="chat-tap-hint">{homepage.tapToChat}</p>}
+    {isHome && <p className="chat-landing-age">{hasExternalContact ? '18+' : homepage.homeAgeNote}</p>}
+    {isHome && cards.length > 0 && <p className="chat-tap-hint">{hasExternalContact ? contactHint : homepage.tapToChat}</p>}
     {!isHome && <button className="back-top" aria-label={ui.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 20 10-10 10 10"/></svg></button>}
     </div>
   </>;

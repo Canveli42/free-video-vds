@@ -1,4 +1,6 @@
+import {checkGate,logoutGate} from './saga-session.mjs';
 import {schedulePhotoRotation} from './sources/photo-schedule.mjs';
+import {manageManual,manualProfiles} from './manual-models.mjs';
 import {setupUploadMaintenance,cleanUploads,protectUpload} from './upload-maintenance.mjs';
 import {setupMaintenance,compactHistory,compactProfileMetrics} from './maintenance.mjs';
 import {messengerCountry} from './lib/messenger-country.mjs';
@@ -17,7 +19,8 @@ import {randomBytes,createHash,scrypt,timingSafeEqual,createHmac} from 'node:cry
 import {promisify} from 'node:util';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {db,get,put,gallery,publicGallery,publicProfile,dayKey,metrics,clickStats,dataDir,allProfiles,bySlug,byRegion,backfillProfiles} from './storage.mjs';
+import {db,get,put,gallery,publicGallery,publicProfile,dayKey,metrics,clickStats,dataDir,allProfiles,bySlug,cardSelection,directoryCards,backfillProfiles} from './storage.mjs';
+import {homeDisplayNames} from './lib/home-display-names.mjs';
 import {render,preparePage,findBlogPost,blogPosts,profileDestination} from './dist/render.mjs';
 import {findMiraProfile} from './lib/home-profile.mjs';
 import {supportCopy,supportPath} from './lib/support-copy.mjs';
@@ -57,6 +60,41 @@ db.exec("CREATE TABLE IF NOT EXISTS views(profile_id TEXT NOT NULL,day TEXT NOT 
 app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(compression({threshold:1024}));
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY'});if(req.path.startsWith('/casper')||req.path.startsWith('/api/'))res.set('Cache-Control','no-store');if(req.path.startsWith('/casper')||req.path.startsWith('/api/casper'))res.set('X-Robots-Tag','noindex, nofollow');next()});
 app.use((req,res,next)=>{if(publicOrigin&&req.hostname.toLowerCase()==='www.'+new URL(publicOrigin).hostname.toLowerCase())return res.redirect(301,publicOrigin+req.originalUrl);next()});
+
+// SAGA CAS SSO
+const gateVerified=new WeakSet();
+function authorized(req){return gateVerified.has(req)}
+async function casperGate(req,res,next){
+  let path;
+  try{path=decodeURIComponent(req.path)}catch{return res.status(400).end()}
+  if(!/^\/(?:casper(?:\/|$)|api\/casper(?:\/|$)|assets\/admin-client\.js\/?$)/i.test(path))return next();
+  res.set('Cache-Control','private, no-store');
+  res.set('X-Robots-Tag','noindex, nofollow');
+  if(req.headers.host!=='freevideochatlive.com'||req.socket.remoteAddress!=='127.0.0.1')return res.status(403).end();
+  let result;
+  try{result=await checkGate(req,'freevideochatlive.com')}catch{result=503}
+  if(result!==204){
+    if(result===401&&req.method==='GET'&&/^\/casper\/?$/i.test(path))return res.redirect(302,'/_auth/');
+    if(result!==401&&result!==403)return res.status(503).json({error:'Doğrulama hizmetine ulaşılamadı.'});
+    return res.status(result).json({error:'Yönetici doğrulaması gerekli.'});
+  }
+  gateVerified.add(req);
+  return next();
+}
+async function casperLogout(req,res){
+  let revoked=false;
+  try{revoked=await logoutGate(req,'freevideochatlive.com')}catch{}
+  if(revoked!==true)return res.status(503).json({error:'Çıkış doğrulanamadı. Lütfen tekrar deneyin.'});
+  res.clearCookie('__Host-gate',{path:'/',sameSite:'strict',secure:true,httpOnly:true});
+  res.clearCookie('cas_admin',{path:'/'});
+  try{
+    const legacy=cookie(req);
+    if(/^[a-f0-9]{64}$/.test(legacy))db.prepare('DELETE FROM sessions WHERE token=?').run(hash(legacy));
+  }catch{return res.status(503).json({error:'Eski oturum temizlenemedi.'})}
+  return res.json({ok:true});
+}
+app.use(casperGate);
+// END SAGA CAS SSO
 app.use(express.json({limit:'32kb'}));
 app.use('/legal',express.static(resolve('public/legal'),{index:false,maxAge:'1h'}));
 setupCloak(app,{dataDir,entries:[{path:'/pk/',safe:'pk.html',money:'/en/'}]});
@@ -91,6 +129,7 @@ for(const name of ['favicon.svg','favicon.ico','favicon-32.png','apple-touch-ico
 // Cache only the exact CSS/JS versions included in the current HTML for longer.
 const versionedURLs=new Set([...Object.values(scriptURLs),'/assets/style.css?v='+assetVersions.css]);
 app.use('/assets',express.static(resolve('dist'),{index:false,maxAge:'1h',setHeaders(res){
+  if(authorized(res.req))return res.set('Cache-Control','private, no-store');
   if(versionedURLs.has(res.req.originalUrl))res.set('Cache-Control','public, max-age=2592000, immutable');
 }}));
 app.use('/blog-assets',express.static(resolve('public/blog-assets'),{index:false,maxAge:'1y',immutable:true}));
@@ -100,20 +139,43 @@ app.use('/images/pool',express.static(resolve('dist/pool'),{index:false,maxAge:'
 app.use('/images',express.static(resolve('public/images'),{index:false,maxAge:'1d'}));
 app.use('/uploads',express.static(uploadDir,{index:false,maxAge:'1d',setHeaders(res){res.set('Content-Security-Policy',"default-src 'none'; sandbox")}}));
 function cookie(req){return req.headers.cookie?.split(';').map(v=>v.trim()).find(v=>v.startsWith('cas_admin='))?.slice(10)||''}
-function authorized(req){const token=cookie(req);if(!/^[a-f0-9]{64}$/.test(token))return false;return !!db.prepare('SELECT token FROM sessions WHERE token=? AND expires>?').get(hash(token),Date.now())}
 function auth(req,res,next){if(!authorized(req))return res.status(401).json({error:'Tekrar giriş yapın.'});next()}
 function origin(req,res,next){const expected=publicOrigin||`http://${req.headers.host}`;if(req.get('origin')!==expected)return res.status(403).json({error:'İstek doğrulanamadı.'});next()}
 function challenge(){const a=1+Math.floor(Math.random()*9),b=1+Math.floor(Math.random()*9);const payload=Buffer.from(JSON.stringify({a,b,expires:Date.now()+300000,nonce:randomBytes(12).toString('hex')})).toString('base64url');return {question:`${a} + ${b} = ?`,token:payload+'.'+sign(payload)}}
-function panelHomeNames(sourceGallery = gallery()) {
-  const {profiles} = publicGallery({home:true}, sourceGallery);
-  return Object.fromEntries(profiles.filter(profile => profile.visible).map(profile => [profile._id, profile.title]));
+function namesFor(cards) {
+  const names=homeDisplayNames(db,cards);
+  return Object.fromEntries(cards.map(p=>[p._id,names.get(p._id)]));
+}
+function panelHomeNames(sourceGallery=gallery()){
+  return namesFor(cardSelection(sourceGallery.profiles).cards);
+}
+function sourceStatus(){
+ const config=Object.fromEntries(db.prepare("SELECT key,value FROM source_config WHERE key IN ('last_run','last_success','last_success_count','listing_fails','last_failure_reason','last_detail_failures','last_status')").all().map(r=>[r.key,r.value]));
+ const [stamp,n]=(config.last_run||'0:0').split(':').map(Number);
+ const lastSuccess=Number(config.last_success)||(n>0?stamp:db.prepare('SELECT MAX(last_seen) AS t FROM source_profiles').get().t||0);
+ const lastCount=Number(config.last_success_count)||n||(lastSuccess?db.prepare('SELECT COUNT(*) n FROM source_profiles WHERE last_seen=?').get(lastSuccess).n:0);
+ const failedRounds=Number(config.listing_fails)||0;
+ const reasons={
+   blocked:'Kaynak erişim doğrulaması istiyor veya isteği sınırlandırdı.',
+   consent:'Kaynak oturum veya onay istiyor.',
+   timeout:'Yanıt zamanında gelmedi.',network:'Bağlantı kurulamadı.',http:'Kaynak geçerli bir sayfa döndürmedi.',
+   upstream:'Kaynak sunucu hata verdi.',empty:'Liste boş döndü.',format:'Kart yapısı doğrulanamadı.',
+   exception:'İşlem tamamlanamadı.',partial:'Eksik liste reddedildi.',database_busy:'Veritabanı meşgul.',
+   detail:(Number(config.last_detail_failures)||0)+' profilin ayrıntısı eksik. Mevcut bilgiler korundu.'
+ };
+ const reason=reasons[config.last_failure_reason]||(failedRounds?'Mevcut kartlar korunuyor.':'');
+ return {lastRun:stamp||0,lastSuccess,lastCount,failedRounds,reason,code:Number(config.last_status)||undefined};
+}
+function sourceLocks(){
+ return Object.fromEntries(db.prepare('SELECT profile_id,locked FROM source_profiles WHERE profile_id IS NOT NULL').all().map(r=>[r.profile_id,!!r.locked]));
 }
 app.get('/api/gallery',(req,res)=>res.json(publicGallery({ home:req.query.view==='home' })));
 function reportProfile(id) {
   if (typeof id !== 'string' || !id || id.length > 160) return null;
   const profile = get(id);
   if (profile?._id !== id || profile.visible === false) return null;
-  return { id, name: publicProfile(profile).title };
+  const displayed=db.prepare('SELECT name FROM home_display_names WHERE profile_id=?').get(id);
+  return { id, name: displayed?.name || publicProfile(profile).title };
 }
 app.post('/api/support', origin, (req, res) => {
   const { profileId, reason, message } = req.body || {};
@@ -190,12 +252,11 @@ app.get('/api/profile-contact/:id', (req, res) => {
   res.set('X-Robots-Tag', 'noindex, nofollow').redirect(302, target);
 });
 app.post('/api/profile-click',origin,(req,res)=>{const p=get(String(req.body.profileId));if(!p||p.visible!==true||!p.link)return res.status(400).json({error:'Profil bulunamadı.'});db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,1) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+1').run(p._id,dayKey());res.json({ok:true})});
-app.post('/api/casper/login',origin,async(req,res)=>{const ip=req.ip,now=Date.now();let a=db.prepare('SELECT * FROM attempts WHERE ip=?').get(ip);if(!a||a.expires<now){db.prepare('INSERT INTO attempts(ip,count,expires) VALUES(?,1,?) ON CONFLICT(ip) DO UPDATE SET count=1,expires=excluded.expires').run(ip,now+600000)}else{if(a.count>=8)return res.status(429).json({error:'10 dakika sonra tekrar deneyin.'});db.prepare('UPDATE attempts SET count=count+1 WHERE ip=?').run(ip)}
-try{const {username,password,botToken,botAnswer,website}=req.body;if(typeof password!=='string'||password.length>128||typeof username!=='string'||username.length>64||website)throw Error();if(typeof botToken!=='string'||botToken.length>1000)throw Error();const [payload,sig]=botToken.split('.');if(!sig||!safeEqual(sign(payload),sig))throw Error();const c=JSON.parse(Buffer.from(payload,'base64url').toString());if(c.expires<now||c.expires>now+300000||String(c.a+c.b)!==String(botAnswer))throw Error();const cfg=get('auth');if(!cfg)return res.status(503).json({error:'Yönetici hesabı henüz kurulmadı.'});const derived=await promisify(scrypt)(password,cfg.salt,64);if(username!==cfg.username||!safeEqual(derived.toString('hex'),cfg.hash))throw Error();const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?)').run(hash(token),now+2592000000);res.cookie('cas_admin',token,{httpOnly:true,secure:publicOrigin?.startsWith('https:')||false,sameSite:'lax',path:'/',maxAge:2592000000});res.json({ok:true})}catch{res.status(401).json({error:'Giriş bilgileri veya doğrulama hatalı.'})}});
-app.post('/api/casper/logout',origin,(req,res)=>{db.prepare('DELETE FROM sessions WHERE token=?').run(hash(cookie(req)));res.clearCookie('cas_admin',{path:'/'});res.json({ok:true})});
+app.post('/api/casper/login',origin,auth,(_req,res)=>res.status(410).json({error:'Giriş için yönetici doğrulama sayfasını açın.'}));
+app.post('/api/casper/logout',origin,auth,casperLogout);
 const string=(v,max=200)=>{if(typeof v!=='string'||v.length>max)throw Error('Alan uzunluğunu kontrol edin.');return v.trim()};
 const photo=v=>{v=string(v,2048);if(v&&!/^\/(uploads|images)\/[a-zA-Z0-9_./-]+$/.test(v))throw Error('Yüklenen fotoğrafı seçin.');if(v.includes('..'))throw Error('Fotoğraf yolu geçersiz.');if(v.startsWith('/uploads/'))protectUpload(db,v);return v};
-app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body;if(b.action==='events'){db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-604800000);const rows=db.prepare("SELECT c.id,c.escort_id,c.kind,c.detail,c.created_at,p.name FROM source_changes c LEFT JOIN source_profiles p ON p.escort_id=c.escort_id ORDER BY c.created_at DESC LIMIT 400").all();const last=db.prepare("SELECT value FROM source_config WHERE key='last_run'").get()?.value||null;return res.json({events:rows,last})}if(b.action==='clearEvents'){db.prepare('DELETE FROM source_changes').run();return res.json({ok:true})}if(b.action==='password'){const cfg=get('auth');if(!cfg)throw Error('Hesap kurulu değil.');if(typeof b.current!=='string'||typeof b.next!=='string'||b.next.length<8||b.next.length>128)throw Error('Yeni şifre 8-128 karakter olmalı.');const old=await promisify(scrypt)(b.current,cfg.salt,64);if(!safeEqual(old.toString('hex'),cfg.hash))throw Error('Mevcut şifre hatalı.');const salt=randomBytes(16).toString('hex');const nh=(await promisify(scrypt)(b.next,salt,64)).toString('hex');db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run('auth','auth',JSON.stringify({username:cfg.username,salt,hash:nh}));db.prepare('DELETE FROM sessions WHERE token<>?').run(hash(cookie(req)));return res.json({ok:true})}if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json({...operations.status(),connection:connectionSummary(req)});if(b.action==='saveMessengerSpend'){
+app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body;if(b.action==='events'){db.prepare('DELETE FROM source_changes WHERE created_at<?').run(Date.now()-604800000);const rows=db.prepare("SELECT c.id,c.escort_id,c.kind,c.detail,c.created_at,p.name FROM source_changes c LEFT JOIN source_profiles p ON p.escort_id=c.escort_id ORDER BY c.created_at DESC LIMIT 400").all();const last=db.prepare("SELECT value FROM source_config WHERE key='last_run'").get()?.value||null;return res.json({events:rows,last})}if(b.action==='clearEvents'){db.prepare('DELETE FROM source_changes').run();return res.json({ok:true})}if(b.action==='password')return res.status(409).json({error:'Şifre ortak yönetici girişinden yönetiliyor. Burada değiştirilemez.'});if(b.action==='supportInbox')return res.json({messages:support.inbox()});if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}if(b.action==='health')return res.json({...operations.status(),connection:connectionSummary(req)});if(b.action==='saveMessengerSpend'){
   const result=saveCampaignSpend(db,b,dayKey());
   if(!result)return res.status(400).json({error:'Tarih, harcama veya konuşma sayısını kontrol et.'});
   return res.json({ok:true});
@@ -206,18 +267,39 @@ app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body;
   if(unified)report.campaign=campaignStats(db,report.start,report.end,today);
   return res.json(report);
  }
-if(b.action==='cloak')return res.json(cloakReport(dataDir,b.range));if(b.action==='metrics')return res.json(metrics());if(b.action==='clickStats')return res.json({...clickStats(),homeNames:panelHomeNames()});
+if(['manualList','manualCreate','manualDelete'].includes(b.action)){
+ try {
+  const result=manageManual(db,b,profileDestination);
+  return res.status(result.status).json(result.body);
+ } catch (err) {
+  console.error('Manual models',err.code || 'manual-action');
+  return res.status(503).json({error:'Manuel listeye ulaşılamadı. Listeyi yenileyip tekrar kontrol et.'});
+ }
+}
+if(b.action==='cloak')return res.json(cloakReport(dataDir,b.range));if(b.action==='metrics')return res.json(metrics());
+if(b.action==='clickStats'){
+ const {profiles}=gallery();
+ const {cards,manual,excluded}=cardSelection(profiles);
+ return res.json({...clickStats(),profiles,homeNames:namesFor(cards),manualProfiles:manual,
+   locks:sourceLocks(),excluded,syncInfo:sourceStatus()});
+}
 if(b.action==='sourceLocks'){
- const map={};
- for(const r of db.prepare('SELECT profile_id,locked FROM source_profiles WHERE profile_id IS NOT NULL').all())map[r.profile_id]=!!r.locked;
- return res.json({locks:map});
+ return res.json({locks:sourceLocks()});
 }
 if(b.action==='sourceToggle'){
- const row=db.prepare('SELECT escort_id,profile_id,locked FROM source_profiles WHERE profile_id=? OR escort_id=?').get(String(b.profileId||''),String(b.escortId||''));
- if(!row)return res.status(404).json({error:'Profil yok.'});
- const on=!row.locked;
- db.prepare('UPDATE source_profiles SET locked=? WHERE escort_id=?').run(on?1:0,row.escort_id);
- if(row.profile_id){const p=get(row.profile_id);if(p){p.visible=!on;put(row.profile_id,'profile',p)}}
+ let on;
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  const row=db.prepare('SELECT escort_id,profile_id,locked FROM source_profiles WHERE profile_id=? OR escort_id=?').get(String(b.profileId||''),String(b.escortId||''));
+  if(!row){db.exec('ROLLBACK');return res.status(404).json({error:'Profil yok.'})}
+  if(typeof b.expectedLocked==='boolean'&&b.expectedLocked!==!!row.locked){
+    db.exec('ROLLBACK');return res.status(409).json({error:'Durum başka bir oturumda değişti. Güncel listeyi kontrol et.'});
+  }
+  on=typeof b.locked==='boolean'?b.locked:!row.locked;
+  db.prepare('UPDATE source_profiles SET locked=? WHERE escort_id=?').run(on?1:0,row.escort_id);
+  if(row.profile_id){const p=get(row.profile_id);if(p){p.visible=!on;put(row.profile_id,'profile',p)}}
+  db.exec('COMMIT');
+ }catch(error){if(db.isTransaction)db.exec('ROLLBACK');throw error}
  return res.json({ok:true,locked:on,homeNames:panelHomeNames()});
 }if(b.action==='settings'){const s={...get('settings')};for(const f of ['title','subtitle','pageTitle']){s[f]=string(b[f]);if(!s[f])throw Error('Başlık boş olamaz.')}for(const f of ['backgroundColor','textColor','frameColor']){if(!/^#[a-f\d]{6}$/i.test(b[f]))throw Error('Renk geçersiz.');s[f]=b[f]}if(typeof b.useClick!=='boolean')throw Error('Seçim geçersiz.');s.useClick=b.useClick;s.adImage=photo(b.adImage||'');s.adImageRatio=Number(b.adImageRatio);if(!Number.isFinite(s.adImageRatio)||s.adImageRatio<.1||s.adImageRatio>10)throw Error('Görsel oranı geçersiz.');s.adLink=profileDestination(string(b.adLink||'',2048));put('settings','settings',s);return res.json({ok:true})}
 if(b.action==='add'){if(!['click','whatsapp'].includes(b.actionType))throw Error('Kart seçeneği geçersiz.');const id=crypto.randomUUID(),all=allProfiles();put(id,'profile',{_id:id,title:'Yeni profil',slug:anonSlug(id),anon:true,label:labelFor(id),name:nameFor(id),age:ageFor(id),photo:'',link:'',order:Date.now(),visible:true,actionType:b.actionType,region:pickRegion(all)});return res.json({ok:true,id})}
@@ -246,9 +328,9 @@ function pageUrls(){
 }
 function lastMod(path){
   const post=path.startsWith('/blog/')?blogPosts.find(p=>path==='/blog/'+p.slug+'/'):null;
-  return (post?.modifiedAt||post?.publishedAt||dayKey()).slice(0,10);
+  return (post?.modifiedAt||post?.publishedAt||'').slice(0,10);
 }
-app.get('/sitemap.xml',(req,res)=>{const base=publicOrigin||'http://'+req.headers.host;const body=pageUrls().map(p=>{const pri=p==='/'?'1.0':p.startsWith('/blog/')&&p!=='/blog/'?'0.7':p.startsWith('/blog')?'0.8':p.startsWith('/p/')?'0.6':'0.5';return `<url><loc>${esc(base+p)}</loc><lastmod>${lastMod(p)}</lastmod><priority>${pri}</priority></url>`}).join('');res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`)});
+app.get('/sitemap.xml',(req,res)=>{const base=publicOrigin||'http://'+req.headers.host;const body=pageUrls().map(p=>{const pri=p==='/'?'1.0':p.startsWith('/blog/')&&p!=='/blog/'?'0.7':p.startsWith('/blog')?'0.8':p.startsWith('/p/')?'0.6':'0.5';return `<url><loc>${esc(base+p)}</loc>${lastMod(p)?'<lastmod>'+lastMod(p)+'</lastmod>':''}<priority>${pri}</priority></url>`}).join('');res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`)});
 function shell(req,res,input,meta){
   const props=preparePage(input);
   const script=props.page==='admin'?scriptURLs.admin:props.blog?scriptURLs.blog:scriptURLs.public;
@@ -270,20 +352,20 @@ function contentPage(kind,slug,lang){
   if(kind==='bolge'){
     const c=cityBySlug(slug);if(!c)return null;
     const copy=pageCopy('city',lang,{city:cityName(c,lang),citySlug:c.slug,country:countryByCode(c.country)?.name?.[lang]||''});
-    return {kind:'region',copy,payload:{city:{slug:c.slug,name:cityName(c,lang),country:c.country,countryName:countryByCode(c.country)?.name?.[lang]||''},profiles:byRegion(c.slug).map(profileView),siblings:citiesOf(c.country).filter(x=>x.slug!==c.slug).map(x=>({slug:x.slug,name:cityName(x,lang)}))}};
+    return {kind:'region',copy,payload:{city:{slug:c.slug,name:cityName(c,lang),country:c.country,countryName:countryByCode(c.country)?.name?.[lang]||''},profiles:directoryCards().filter(p=>p.region===c.slug).map(profileView),siblings:citiesOf(c.country).filter(x=>x.slug!==c.slug).map(x=>({slug:x.slug,name:cityName(x,lang)}))}};
   }
   if(kind==='ulke'){
     const c=countryByCode(slug);if(!c)return null;
     const copy=pageCopy('country',lang,{country:c.name[lang]});
     const countryCities=citiesOf(c.code);
     const counts=new Map(countryCities.map(city=>[city.slug,0]));
-    const profiles=allProfiles().filter(p=>p.visible!==false&&counts.has(p.region));
+    const profiles=directoryCards().filter(p=>counts.has(p.region));
     for(const p of profiles)counts.set(p.region,counts.get(p.region)+1);
     return {kind:'country',copy,payload:{country:{code:c.code,name:c.name[lang]},cities:countryCities.map(x=>({slug:x.slug,name:cityName(x,lang),count:counts.get(x.slug)})),profiles:profiles.map(profileView)}};
   }
   if(INTENTS.includes(slug)){
     const copy=pageCopy('intent',lang,{slug});
-    return {kind:'intent',copy,payload:{intent:slug,profiles:allProfiles().filter(p=>p.visible!==false).map(profileView)}};
+    return {kind:'intent',copy,payload:{intent:slug,profiles:directoryCards().map(profileView)}};
   }
   return null;
 }
@@ -322,8 +404,9 @@ app.get(['/:lang/video-chat/:slug','/:lang/video-chat/:slug/'],(req,res)=>render
 app.get(['/','/en/','/casper','/blog/','/blog/en/','/blog/tr/','/blog/page/:page/','/blog/en/page/:page/','/blog/tr/page/:page/','/blog/:slug/','/blog/en/:slug/','/blog/tr/:slug/','/blog/bn/:slug/'],(req,res)=>{
   const path=req.path.replace(/\/$/,'')||'/';
   if(path==='/casper'){
-    const initial = authorized(req) ? gallery() : null;
-    const props = initial ? {page:'admin', initial:{...initial, homeNames:panelHomeNames(initial)}} : {page:'login', challenge:challenge()};
+    if(!authorized(req))return res.status(403).end();
+    const initial = gallery();
+    const props = {page:'admin', initial:{...initial, homeNames:panelHomeNames(initial)}};
     return shell(req,res,props,{lang:'tr',title:'CAS Ajansı · Yönetim',description:'Yönetim paneli',canonicalPath:'/casper',noindex:true});
   }
   const isHome=path==='/'||path==='/en';

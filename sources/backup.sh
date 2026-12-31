@@ -8,5 +8,5 @@ rm -f "$F"
 cd /opt/free-video
 DATA_DIR="$D" B="$F" node -e 'import("./storage.mjs").then(m=>{m.db.exec("VACUUM INTO '\''"+process.env.B+"'\''")})'
 tar czf "$B/uploads-$(date +%F).tgz" -C "$D" uploads
-find "$B" -type f -mtime +14 -delete
+find "$B" -maxdepth 1 -type f \( -name 'site-????-??-??.sqlite' -o -name 'uploads-????-??-??.tgz' \) -mtime +14 -delete
 echo "yedek: $F"

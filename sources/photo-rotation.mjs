@@ -27,15 +27,24 @@ function plan(cards, photos) {
   return chosen;
 }
 
-export function assignPhotos(db, cards, choices, now, logSwap) {
+export function assignPhotos(db, cards, choices, now, logSwap, round = now) {
   const release = db.prepare('UPDATE photo_pool SET in_use=0,profile_id=NULL WHERE profile_id=?');
   const take = db.prepare('UPDATE photo_pool SET in_use=1,profile_id=?,last_used_at=? WHERE id=?');
   const remember = db.prepare('INSERT OR REPLACE INTO photo_history(profile_id,photo_id,used_at) VALUES(?,?,?)');
   const photoId = db.prepare('UPDATE source_profiles SET photo_id=? WHERE escort_id=?');
   const setPhoto = db.prepare("UPDATE records SET data=json_set(data,'$.photo',?) WHERE id=? AND kind='profile'");
-  cards.forEach(card => release.run(card.owner));
+  const setManual = db.prepare(`UPDATE records SET data=json_set(data,'$.file',?,'$.round',?,
+    '$.balanced',json(?),'$.base',?) WHERE id=? AND kind='manual_profile'`);
+  cards.forEach(card => { if (!card.manual) release.run(card.owner); });
   cards.forEach((card, i) => {
     const photo = choices[i];
+    if (card.manual) {
+      // Released automatic slots stay free for future imports. Manual changes
+      // must never generate source events, notification rows or source IDs.
+      if (setManual.run(photo.file,round,String(round!==now),card.base ?? 0,card.id).changes !== 1)
+        throw Error('Manual photo assignment failed');
+      return;
+    }
     take.run(card.owner, now, photo.id);
     remember.run(card.owner, photo.id, now);
     if (card.escort_id) photoId.run(photo.id, card.escort_id);
@@ -73,13 +82,35 @@ export function rotatePhotos(db, now, available, logSwap) {
     db.exec(`UPDATE photo_pool SET in_use=0,profile_id=NULL WHERE profile_id GLOB 'manual:*'
       AND NOT EXISTS(SELECT 1 FROM records WHERE id=substr(photo_pool.profile_id,8) AND kind='profile')`);
     const pool = db.prepare('SELECT id,file,in_use,profile_id FROM photo_pool ORDER BY random()').all()
-      .filter(p => (!p.in_use || owners.has(p.profile_id)) && !reserved.has(p.file) && available(p.file));
+      .filter(p => ((!p.in_use && p.profile_id===null) || owners.has(p.profile_id)) &&
+        !reserved.has(p.file) && /^[a-zA-Z0-9_-]+\.(?:jpg|jpeg|webp|png)$/.test(p.file) && available(p.file));
+    // Plan the whole grid at once, including each manual card's previous file.
+    // Never displace a source-owned slot when the spare pool is exhausted.
+    const manual = db.prepare(`SELECT id, json_extract(data,'$.title') AS title,
+        json_extract(data,'$.file') AS oldFile FROM records
+      WHERE kind='manual_profile' AND coalesce(json_extract(data,'$.visible'),1)=1
+        AND nullif(json_extract(data,'$.link'),'') IS NOT NULL
+      ORDER BY nullif(json_extract(data,'$.file'),'') IS NULL, rowid`).all();
+    const capacity = Math.max(0, pool.length - cards.length);
+    for (const row of manual.slice(0,capacity)) cards.push({...row,manual:true});
+    // The plan consumes previously unused images first. Mix the selection
+    // order so the last manual row is not always given a reused image.
+    if (manual.length && capacity) {
+      for (let i=cards.length-1;i>0;i--) {
+        const j=Math.floor(Math.random()*(i+1));
+        [cards[i],cards[j]]=[cards[j],cards[i]];
+      }
+    }
     const choices = cards.length ? plan(cards, pool) : null;
     if (!choices) {
       db.exec('COMMIT');
       return {next: now + RETRY, changed: 0};
     }
     assignPhotos(db, cards, choices, now, logSwap);
+    for (const row of manual.slice(capacity)) {
+      db.prepare(`UPDATE records SET data=json_set(data,'$.file','','$.round',?)
+        WHERE id=? AND kind='manual_profile'`).run(now,row.id);
+    }
     homeDisplayNames(db, cards.map(card => ({_id:card.id, title:card.title, name:card.name})), true);
     db.prepare('INSERT OR REPLACE INTO source_config(key,value) VALUES(?,?)').run(checkpoint, String(now));
     db.exec('COMMIT');

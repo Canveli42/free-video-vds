@@ -20,9 +20,11 @@ test('all visible cards rotate atomically every twelve hours, including when the
     const {logEvent} = await import('./sources/events.mjs');
     const add = db.prepare("INSERT INTO records VALUES(?,'profile',?)");
     const addPhoto = db.prepare('INSERT INTO photo_pool(id,file,width,height,added_at,in_use,profile_id) VALUES(?,?,100,100,0,1,?)');
+    const targets = new Map();
     for (let i=1; i<=4; i++) {
       const id = 'card' + i;
-      add.run(id, JSON.stringify({title:id, photo:'/images/pool/t/' + i + '.jpg', visible:i!==4, link:'unchanged', order:i}));
+      targets.set(id, 'https://example.test/contact/' + i);
+      add.run(id, JSON.stringify({_id:id, title:id, photo:'/images/pool/t/' + i + '.jpg', visible:i!==4, link:targets.get(id), order:i}));
       addPhoto.run(i, i+'.jpg', i===3 ? 'manual:'+id : String(i));
       if (i!==3) db.prepare('INSERT INTO source_profiles(escort_id,profile_id,photo_id,first_seen,last_seen,locked,detail_url) VALUES(?,?,?,0,0,?,?)')
         .run(String(i), id, i, Number(i===4), 'https://example.test/' + i);
@@ -35,9 +37,8 @@ test('all visible cards rotate atomically every twelve hours, including when the
     const names = () => Object.fromEntries(db.prepare('SELECT profile_id,name FROM home_display_names').all().map(r=>[r.profile_id,r.name]));
     assert.equal(HOME_NAMES.length,new Set(HOME_NAMES).size);
     assert(HOME_NAMES.length >= 100 && HOME_NAMES.length <= 200);
-    // Match real record IDs (the synthetic test records originally used only a title).
-    db.exec("UPDATE records SET data=json_set(data,'$._id',id) WHERE kind='profile'");
     const home = () => publicGallery({home:true}).profiles;
+    assert.deepEqual(home().map(p=>p._id).sort(),['card1','card2','card3']);
     const first = home().map(p=>p.title);
     assert(first.every(n=>HOME_NAMES.includes(n)));
     assert.deepEqual(home().map(p=>p.title),first);
@@ -67,7 +68,7 @@ test('all visible cards rotate atomically every twelve hours, including when the
     }
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM source_changes WHERE kind='swap'").get().n,24);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_pool WHERE in_use=1").get().n,4);
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM records WHERE kind='profile' AND json_extract(data,'$.link')='unchanged'").get().n,4);
+    for (const [id,link] of targets) assert.equal(get(id).link,link);
     // The midpoint spans Istanbul midnight. Earlier clicks must not decide the swap.
     const {balancePhotos} = await import('./sources/photo-balance.mjs');
     const round = Date.UTC(2026,1,1,19);
@@ -89,6 +90,7 @@ test('all visible cards rotate atomically every twelve hours, including when the
     const swapped=[original[2],original[1],original[0],original[3]];
     assert.deepEqual(photos(),swapped);
     assert.deepEqual(names(),originalNames);
+    for (const [id,link] of targets) assert.equal(get(id).link,link);
     balance(mid+1);
     assert.deepEqual(photos(),swapped);
     assert.equal(tick(round+interval).changed,3);
@@ -96,6 +98,21 @@ test('all visible cards rotate atomically every twelve hours, including when the
     balance(round+interval);
     balance(mid+interval);
     assert.deepEqual(photos(),same);
+
+    // The midpoint must ignore cards excluded from the public gallery, even
+    // if stale click records make them the most popular cards in this round.
+    const nextRound=round+2*interval;
+    tick(nextRound);
+    const changeLink=db.prepare("UPDATE records SET data=json_set(data,'$.link',?) WHERE id=?");
+    changeLink.run(targets.get('card1'),'card2');
+    changeLink.run('unchanged','card3');
+    assert.deepEqual(home().map(p=>p._id),['card1']);
+    const beforeFilteredBalance=photos();
+    assert.equal(balance(nextRound),nextRound+interval/2);
+    counts.run('card2','2026-02-02',50);
+    counts.run('card3','2026-02-02',100);
+    assert.equal(balance(nextRound+interval/2,()=>assert.fail('excluded card triggered a swap')),nextRound+interval);
+    assert.deepEqual(photos(),beforeFilteredBalance);
   } finally {
     db.close();
     if (previous===undefined) delete process.env.DATA_DIR; else process.env.DATA_DIR=previous;

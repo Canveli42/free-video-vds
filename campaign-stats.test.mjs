@@ -28,6 +28,7 @@ test('Damla entry and contact attribution are independent from untagged and paid
  const report=sourceReport(db,'yesterday',today);
  assert.equal(report.total,2);
  assert.equal(report.entries,4);
+ // The source report uses the channel name. The dedicated campaign panel adds Damla.
  assert.deepEqual(report.details.find(r=>r.key==='messenger'),{key:'messenger',label:'Messenger',visitors:1,entries:2,clicks:2});
  assert.equal(saveCampaignSpend(db,{day,kurus:12345,conversations:4},today),true);
  const row=campaignStats(db,day,day,today).days[0];

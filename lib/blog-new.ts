@@ -839,9 +839,17 @@ const sources = {
     "label": "WhatsApp کال لنک بنانے اور شیئر کرنے کا طریقہ",
     "url": "https://faq.whatsapp.com/456694046556486/"
   },
+  "network": {
+    "label": "Chrome میں ویب سائٹ کی اجازتیں اور رابطہ جانچ",
+    "url": "https://support.google.com/chrome/answer/114662?hl=ur"
+  },
   "privacy": {
     "label": "WhatsApp کی حفاظت اور رازداری",
     "url": "https://www.whatsapp.com/security/"
+  },
+  "routine": {
+    "label": "WhatsApp کال لنکس اور داخلے کی منظوری",
+    "url": "https://faq.whatsapp.com/456694046556486/"
   }
 };
 const imageInfo = {
@@ -866,198 +874,29 @@ const imageInfo = {
     "alt": "گھر میں آن لائن سبق اور ویڈیو ملاقات کے لیے تیار میز"
   }
 };
-// Pair guides by the problem the reader is solving, independently of publication order.
-const readingPaths: string[][] = [
-  [
-    "android-camera-blocked",
-    "chrome-camera-not-asking",
-    "android-camera-other-app",
-    "android-privacy-toggle-camera",
-    "chrome-http-camera",
-    "chrome-camera-black",
-    "chrome-permission-domain",
-    "android-webview-camera",
-    "chrome-camera-update",
-    "android-low-storage-camera",
-    "chrome-camera-multi-tab"
-  ],
-  [
-    "android-mic-blocked",
-    "chrome-mic-no-sound",
-    "android-privacy-toggle-mic",
-    "chrome-mic-device",
-    "android-mic-bluetooth"
-  ],
-  [
-    "chrome-site-settings-reset",
-    "android-battery-camera"
-  ],
-  [
-    "android-front-camera",
-    "android-camera-blurry"
-  ],
-  [
-    "whatsapp-call-link-create",
-    "whatsapp-call-link-expired",
-    "whatsapp-call-link-privacy",
-    "whatsapp-call-invite-approval"
-  ],
-  [
-    "whatsapp-group-video-limit",
-    "whatsapp-group-call-mute",
-    "whatsapp-call-one-contact"
-  ],
-  [
-    "whatsapp-desktop-camera",
-    "whatsapp-desktop-audio-output",
-    "whatsapp-call-screen-share"
-  ],
-  [
-    "whatsapp-call-no-ring",
-    "whatsapp-call-not-connecting"
-  ],
-  [
-    "whatsapp-video-switch",
-    "whatsapp-video-mirror",
-    "whatsapp-call-camera-flip",
-    "whatsapp-video-quality-dark"
-  ],
-  [
-    "whatsapp-call-data-setting",
-    "whatsapp-call-switch-wifi",
-    "whatsapp-call-international",
-    "whatsapp-call-background"
-  ],
-  [
-    "video-call-wifi-signal",
-    "video-call-5ghz-distance",
-    "video-call-weak-signal-room",
-    "video-call-router-restart"
-  ],
-  [
-    "video-call-mobile-data",
-    "video-call-data-saver",
-    "video-call-data-roaming",
-    "video-call-audio-only-backup"
-  ],
-  [
-    "video-call-background-download",
-    "video-call-evening-congestion",
-    "video-call-router-overload"
-  ],
-  [
-    "video-call-hotspot-signal",
-    "video-call-network-change",
-    "video-call-speed-test"
-  ],
-  [
-    "video-call-packet-loss",
-    "video-call-upload-speed",
-    "video-call-two-households",
-    "video-call-network-provider-note"
-  ],
-  [
-    "video-call-power-outage",
-    "video-call-public-wifi"
-  ],
-  [
-    "video-call-otp-safety",
-    "video-call-fake-tech-support",
-    "video-call-money-emergency",
-    "video-call-unknown-link",
-    "video-call-report-block",
-    "video-call-after-threat"
-  ],
-  [
-    "video-call-recording-consent",
-    "video-call-screenshot-consent",
-    "video-call-child-privacy",
-    "video-call-profile-photo-use"
-  ],
-  [
-    "video-call-background-address",
-    "video-call-public-profile-phone",
-    "video-call-location-metadata",
-    "video-call-private-call-room"
-  ],
-  [
-    "video-call-screen-share-private-tab",
-    "video-call-shared-computer-logout",
-    "video-call-password-screen"
-  ],
-  [
-    "video-call-private-photo-request",
-    "video-call-link-forward-check",
-    "video-call-scam-video-loop"
-  ],
-  [
-    "online-class-call-checklist",
-    "video-call-family-elder-guide",
-    "online-class-missed-link"
-  ],
-  [
-    "video-interview-phone-setup",
-    "video-call-quiet-room-rental",
-    "video-call-remote-presentation"
-  ],
-  [
-    "family-video-call-host",
-    "video-call-shift-workers",
-    "video-call-family-photo-sharing"
-  ],
-  [
-    "online-tutor-phone-camera",
-    "study-group-turn-taking",
-    "video-call-language-practice"
-  ],
-  [
-    "remote-work-standup",
-    "video-call-agenda-template",
-    "video-call-follow-up-notes"
-  ],
-  [
-    "video-call-class-recording",
-    "video-call-screen-demo",
-    "video-call-break-schedule"
-  ],
-  [
-    "video-call-work-calendar",
-    "video-call-late-joiner"
-  ]
-];
-const examples: Record<string,string> = {
-  'video-call-mobile-data':'فرض کریں دس منٹ کی کال سے پہلے فون کا شمار ۲۴۰ ایم بی تھا اور بعد میں ۳۰۰ ایم بی۔ فرق ۶۰ ایم بی ہے، یعنی اس کال میں اوسطاً ۶ ایم بی فی منٹ۔ دوسری ایپس کا استعمال اس دوران بند رکھیں۔ یہ مثال ہے، ہر کال کا خرچ الگ ہو سکتا ہے۔',
-  'video-call-upload-speed':'اگر آپ کو سامنے والا صاف نظر آ رہا ہے مگر اسے آپ کی تصویر رک رک کر ملتی ہے تو اپنی طرف جاری فائل کا اپ لوڈ روک کر دوبارہ وہی بات کریں۔ پھر فائل چلائیں۔ دونوں مرتبہ فرق سننے والے سے پوچھیں۔',
-  'android-camera-blocked':'اگر فون کی کیمرہ ایپ تصویر دکھاتی ہے تو اسی صفحے پر واپس آئیں جہاں تصویر نہیں کھل رہی۔ پتے کے ساتھ موجود سائٹ کی معلومات میں اجازت دیکھیں۔ ایک ویب سائٹ کا انتخاب دوسری ویب سائٹ پر لاگو سمجھنے سے غلطی ہو سکتی ہے۔',
-  'android-mic-blocked':'پہلے بلوٹوتھ ہیڈسیٹ الگ کر کے فون کے ریکارڈر میں ایک جملہ بولیں۔ اگر آواز صاف ہے تو اسی جگہ براؤزر میں دوبارہ بولیں۔ صرف براؤزر میں خاموشی ہو تو مائیک بدلنے سے پہلے اس سائٹ کی اجازت دیکھیں۔',
-  'whatsapp-call-no-ring':'ایک بار فون کی اسکرین کھلی رکھ کر اور ایک بار لاک کر کے کسی جاننے والے سے کال کروائیں۔ نوٹ کریں کہ گھنٹی نہیں بجتی، یا کال کا پتا ہی ایپ کھولنے کے بعد چلتا ہے۔ ان دونوں صورتوں کو الگ رکھیں۔',
-  'video-call-evening-congestion':'مثلاً دوپہر دو بجے اور رات نو بجے اسی کمرے میں اسی فون پر ایک مختصر کال کریں۔ دونوں وقت گھر میں چلنے والی ویڈیو یا ڈاؤن لوڈ بھی لکھیں۔ صرف ایک شام کے تجربے سے کمپنی کو ذمہ دار نہ ٹھہرائیں۔',
-  'video-call-recording-consent':'آپ یوں پوچھ سکتے ہیں، ”کیا میں سبق کا صرف یہ حصہ ریکارڈ کر لوں؟ اسے ہم دونوں ہی دیکھیں گے اور میں جمعے کو حذف کر دوں گا۔“ اگر جواب واضح نہ ہو تو ریکارڈنگ بند رکھیں اور تحریری نوٹس پر اتفاق کر لیں۔',
-  'video-call-agenda-template':'دس منٹ کی مثال لیں۔ پہلے دو منٹ میں سوال طے کریں، اگلے پانچ میں دو حل دیکھیں اور آخری تین میں لکھیں کہ کون سا کام کون اور کب تک کرے گا۔ آخر میں یہی نوٹ سب کو پڑھ کر سنائیں۔',
-  'video-call-follow-up-notes':'”آج فیصلہ ہوا کہ مریم بدھ تک پہلا مسودہ بھیجے گی۔ علی جمعرات تک اعداد دیکھے گا۔ اگلی ملاقات کا وقت ابھی طے نہیں ہوا۔“ اس مثال میں طے شدہ کام اور باقی سوال الگ ہیں۔',
-  'video-interview-phone-setup':'فون کو کتابوں پر ٹکا کر عام انداز میں بیٹھیں۔ اپنا تعارف دیتے ہوئے ایک بار نوٹس کی طرف دیکھیں اور پھر کیمرے کی طرف۔ ریکارڈنگ میں دیکھیں کہ اس حرکت سے چہرہ فریم سے باہر تو نہیں جاتا۔'
+const commonRelated: Record<string,string[]> = {
+  whatsapp:['whatsapp-par-video-call-kaise-karein','video-chat-mein-privacy'],
+  network:['kamzoor-internet-par-video-call','video-chat-ke-liye-data-bachana'],
+  privacy:['video-chat-mein-privacy','video-chat-mein-scam-se-bachna'],
+  android:['whatsapp-par-video-call-kaise-karein','kamzoor-internet-par-video-call'],
+  routine:['students-ke-liye-video-chat','video-chat-kaise-karein']
 };
-const sentence=(value:string)=>value.trim().replace(/([^۔؟!])$/u,'$1۔');
 const orderedThemes = Array.from({length:Math.max(...sourceThemes.map(group=>group.rows.length))},(_,position)=>sourceThemes.flatMap(theme=>theme.rows[position]?[{theme,row:theme.rows[position]}]:[])).flat();
 export const newBlogPosts: BlogPost[] = orderedThemes.map(({theme,row}) => {
   const [slug,title,issue,steps,pitfall,verify]=row;
   const info=imageInfo[theme.key as keyof typeof imageInfo];
   const safe=title.replace(/[۔؟]+$/,'');
-  const path=readingPaths.find(items=>items.includes(slug)) || [];
-  const index=path.indexOf(slug);
-  const relatedSlugs=[...path.slice(index+1),...path.slice(0,index)].slice(0,2);
-  const source=theme.key==='android'||theme.key==='privacy' ? sources[theme.key]
-    : slug.startsWith('whatsapp-call-link-') ? sources.whatsapp : undefined;
   return {
-    slug,title,excerpt:sentence(steps),
-    language:'ur',publishedAt:'2026-11-29',modifiedAt:'2026-12-23',image:info.image,imageAlt:`${info.alt} — ${safe}`,
-    relatedSlugs,
+    slug,title,excerpt:`${safe} کا مسئلہ پہچاننے، ترتیب وار حل آزمانے اور نتیجہ محفوظ طریقے سے جانچنے کی عملی اردو رہنمائی۔`,
+    language:'ur',publishedAt:'2026-11-29',image:info.image,imageAlt:`${info.alt} — ${safe}`,
+    relatedSlugs:commonRelated[theme.key],
     sections:[
-      {heading:'پہلے یہ دیکھیں',body:sentence(issue)},
-      {heading:'عملی مثال',body:examples[slug]},
-      {heading:'عام غلطی',body:sentence(pitfall)},
-      {heading:'نتیجہ کیسے جانچیں؟',body:sentence(verify)}
-    ].filter(section=>!!section.body),
-    sources:source?[source]:[]
+      {heading:'مسئلہ پہچانیں اور وجہ الگ کریں',body:`${issue} اس تحریر کا مرکزی سوال ہے۔ پہلے یہ طے کریں کہ خرابی ہر رابطے، ہر ایپ اور ہر نیٹ ورک میں ہے یا صرف ایک خاص جگہ پر۔ اس فرق سے غیر ضروری تبدیلیوں سے بچتے ہوئے اصل سبب تک پہنچنا آسان ہوتا ہے۔\n\n${safe} کے معاملے میں موجودہ حالت، آلہ اور استعمال ہونے والے نیٹ ورک کا مختصر نوٹ بنائیں؛ ایک وقت میں ایک ہی چیز بدلنے سے معلوم رہے گا کہ فرق کس قدم سے آیا۔`},
+      {heading:'ترتیب وار حل آزمائیں',body:`ابتدا اس کم خطرے والے قدم سے کریں: ${steps}۔ تبدیلی کے بعد صفحہ یا ایپ کو ایک مرتبہ دوبارہ کھولیں اور کچھ سیکنڈ انتظار کریں۔ اگر کئی settings ایک ساتھ بدلیں گے تو کامیابی یا خرابی کی وجہ پہچاننا مشکل ہوگا۔\n\nاگر یہ قدم کام نہ کرے تو دوسرا آلہ یا نیٹ ورک مختصر طور پر آزمائیں۔ اس تقابل سے مسئلہ فون، براؤزر، اکاؤنٹ یا رابطے کی طرف ہے، یہ واضح ہوسکتا ہے۔`},
+      {heading:'عام غلطی سے بچیں',body:`اس مسئلے میں یہ غلطی نہ کریں: ${pitfall}۔ جلدی میں نامعلوم لنک کھولنا، کسی سے کوڈ بتانا یا سب permissions ہمیشہ کے لیے آن رکھنا حل نہیں ہے۔ صرف اسی setting کو اجازت دیں جو اس کام کے لیے درکار ہو۔\n\nاگر دوسرے شخص کی رضامندی یا account access درکار ہو تو پہلے واضح پوچھیں۔ کال یا screen share ختم ہونے پر camera، microphone اور sharing controls بند ہیں یا نہیں دیکھیں۔`},
+      {heading:'کامیابی کیسے جانچیں؟',body:`حل کو ایک مختصر اور محفوظ ٹیسٹ سے پرکھیں: ${verify}۔ اگر پہلی کوشش ٹھیک ہو تو اسی حالت میں ایک بار مزید جانچیں؛ بار بار کال یا setting بدلنے کی ضرورت نہیں۔\n\nمسئلہ برقرار رہے تو وقت، فون کا ماڈل، ایپ/براؤزر ورژن، نیٹ ورک اور نظر آنے والا پیغام لکھ لیں۔ اس تفصیل سے اگلی مدد زیادہ درست ملتی ہے اور پاس ورڈ یا OTP بھیجنے کی ضرورت نہیں پڑتی۔`},
+      {heading:'اپنے لیے مختصر چیک لسٹ',body:`اگلی بار ${safe} پیش آئے تو اس ترتیب کو یاد رکھیں: درست سائٹ/رابطہ، اجازت اور نیٹ ورک، ایک تبدیلی، مختصر ٹیسٹ، پھر نتیجہ نوٹ کرنا۔ یہ طریقہ مسئلے کو قدم بہ قدم محدود کرتا ہے اور غیر ضروری ایپ حذف کرنے یا پورا فون reset کرنے سے بچاتا ہے۔\n\nاگر ہدایات کے بعد بھی مسئلہ صرف ایک رابطے کے ساتھ آئے تو دوسرے فریق سے بھی اپنا نیٹ ورک اور ایپ جانچنے کو کہیں؛ ہر خرابی آپ کے فون کی وجہ سے نہیں ہوتی۔`}
+    ],
+    sources:[sources[theme.key as keyof typeof sources]]
   };
 });

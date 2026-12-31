@@ -1,4 +1,6 @@
 import {homeDisplayNames} from './lib/home-display-names.mjs';
+import {manualProfiles} from './manual-models.mjs';
+import {partitionCards,rankCards} from './lib/card-target.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
 import {mkdirSync,readFileSync} from 'node:fs';
@@ -9,10 +11,12 @@ import { descTemplates } from './lib/bio-templates.mjs';
 import { PUBLIC_ALIASES, PUBLIC_BIO } from './lib/public-aliases.mjs';
 export const dataDir=resolve(process.env.DATA_DIR||'data');mkdirSync(dataDir,{recursive:true,mode:0o700});
 export const db=new DatabaseSync(resolve(dataDir,'site.sqlite'));
-db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA journal_size_limit=16777216;
+db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA journal_size_limit=16777216;
 CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS home_display_names(profile_id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TRIGGER IF NOT EXISTS release_home_display_name AFTER DELETE ON records WHEN OLD.kind='profile'
+BEGIN DELETE FROM home_display_names WHERE profile_id=OLD.id; END;
+CREATE TRIGGER IF NOT EXISTS release_manual_home_name AFTER DELETE ON records WHEN OLD.kind='manual_profile'
 BEGIN DELETE FROM home_display_names WHERE profile_id=OLD.id; END;
 CREATE TABLE IF NOT EXISTS public_aliases(alias TEXT PRIMARY KEY, profile_id TEXT UNIQUE);
 CREATE TRIGGER IF NOT EXISTS release_public_alias AFTER DELETE ON records WHEN OLD.kind='profile' BEGIN UPDATE public_aliases SET profile_id=NULL WHERE profile_id=OLD.id; END;
@@ -46,14 +50,40 @@ function profileWithTitle(p, title){
  return {_id:p._id,title,slug:p.slug,photo:p.photo,link:p.link,order:p.order,visible:p.visible,actionType:p.actionType,bio:{ur:PUBLIC_BIO}};
 }
 export function publicProfile(p){
+ if (p.manual) return {_id:p._id,title:p.title,link:p.link,photo:p.photo||'',actionType:p.actionType,visible:true,manual:true,order:p.order};
  return profileWithTitle(p, publicAlias(p._id));
 }
-export function publicGallery({ home = false } = {}, {settings,profiles}=gallery()) {
- const sums=new Map(db.prepare("SELECT profile_id,total FROM clicks WHERE day=?").all(dayKey()).map(r=>[r.profile_id,r.total]));
- const live=profiles.filter(p=>p.visible!==false).sort((a,b)=>(sums.get(a._id)||0)-(sums.get(b._id)||0)||(a.order||0)-(b.order||0));
- if (!home) return {settings, profiles:live.map(publicProfile)};
- const names=homeDisplayNames(db,live);
- return {settings, profiles:live.map(p=>profileWithTitle(p,names.get(p._id)))};
+export function cardSelection(profiles,includeManual=true){
+ let manual=[];
+ if(includeManual) {
+   try { manual=manualProfiles(db,profiles); }
+   catch(error){ console.error('Manual gallery unavailable',error.code||'manual-gallery'); manual=null; }
+ }
+ const pool=[...profiles,...(manual||[])];
+ const {cards,excluded}=partitionCards(pool);
+ return {cards,excluded,manual};
+}
+export function publicGallery({ home=false,includeManual=true }={}, {settings,profiles}=gallery()) {
+ const now=Date.now();
+ const sums=new Map(db.prepare('SELECT profile_id,total FROM clicks WHERE day=?').all(dayKey(now)).map(r=>[r.profile_id,r.total]));
+ const {cards}=cardSelection(profiles,includeManual);
+ const names=homeDisplayNames(db,cards);
+ const result=rankCards(cards,sums,now).map(p=>p.manual?
+   {...publicProfile(p),title:names.get(p._id)}:
+   home?profileWithTitle(p,names.get(p._id)):publicProfile(p));
+ return {settings,profiles:result};
+}
+// Use the same published set for the home page, directory and intent pages.
+// Manual cards inherit the configured gallery region without creating a new
+// record in the source table.
+export function directoryCards(){
+ const {cards}=cardSelection(gallery().profiles);
+ const regions=new Set(cards.filter(c=>!c.manual&&c.region).map(c=>c.region));
+ const region=db.prepare("SELECT value FROM source_config WHERE key='region'").get()?.value||(regions.size===1?[...regions][0]:undefined);
+ const names=homeDisplayNames(db,cards);
+ const now=Date.now();
+ const sums=new Map(db.prepare('SELECT profile_id,total FROM clicks WHERE day=?').all(dayKey(now)).map(r=>[r.profile_id,r.total]));
+ return rankCards(cards,sums,now).map(p=>p.manual?{...p,region,title:names.get(p._id)}:p);
 }
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 export const put=(id,kind,value)=>{const result=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));if(kind==='profile')publicAlias(id);return result};

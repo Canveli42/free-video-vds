@@ -1,4 +1,5 @@
 import { blogPosts } from './blog';
+import { cityBySlug } from './regions.mjs';
 
 // Şehir → o şehre uygun yazılar
 const CITY_POSTS: Record<string, string[]> = {
@@ -66,6 +67,7 @@ export function citiesForPost(slug: string) {
   return Object.entries(CITY_POSTS)
     .filter(([, posts]) => posts.includes(slug))
     .map(([city]) => city)
+    .filter(cityBySlug)
     .slice(0, 4);
 }
 

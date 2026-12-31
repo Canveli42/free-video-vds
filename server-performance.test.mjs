@@ -1,17 +1,60 @@
 import {HOME_NAMES} from './lib/home-display-names.mjs';
-import {test} from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {DatabaseSync} from 'node:sqlite';import {createHash} from 'node:crypto';import sharp from 'sharp';
+import {createHash} from 'node:crypto';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {DatabaseSync} from 'node:sqlite';import {request} from 'node:http';import sharp from 'sharp';
+const base='http://127.0.0.1:3198', origin='https://freevideochatlive.com';
+// The production proxy passes a canonical Host. Connect only to loopback,
+// never follow outgoing redirects, and let Request encode multipart bodies.
+async function fetch(url, options={}) {
+ const req=new Request(url,options);
+ assert.equal(new URL(req.url).origin,base);
+ const body=req.body ? Buffer.from(await req.arrayBuffer()) : undefined;
+ const headers={host:new URL(origin).host,...Object.fromEntries(req.headers)};
+ if(body)headers['content-length']=body.length;
+ return new Promise((resolve,reject)=>{
+   const client=request(req.url,{method:req.method,headers,signal:AbortSignal.timeout(5000)},response=>{
+     const chunks=[];
+     response.on('data',chunk=>chunks.push(chunk));
+     response.on('error',reject);
+     response.on('end',()=>{
+       const empty=req.method==='HEAD'||[204,304].includes(response.statusCode);
+       resolve(new Response(empty ? null : Buffer.concat(chunks),{status:response.statusCode,headers:response.headers}));
+     });
+   });
+   client.on('error',reject);
+   client.end(body);
+ });
+}
 test('server serves pages, protects panel metrics and deduplicates identical uploads',{timeout:20000},async()=>{
- const dir=mkdtempSync(tmpdir()+'/site-perf-'),base='http://127.0.0.1:3198';const seedDb=new DatabaseSync(dir+'/site.sqlite');seedDb.exec('CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL)');seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('settings','settings',JSON.stringify({title:'Preview',subtitle:'Preview',pageTitle:'Preview',backgroundColor:'#ffffff',textColor:'#111111',frameColor:'#eeeeee',useClick:true,adImage:'',adImageRatio:1,adLink:''}));seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('private-test-profile','profile',JSON.stringify({_id:'private-test-profile',title:'PRIVATE_PANEL_NAME_TEST',name:'PRIVATE_GENERATED_NAME_TEST',label:'PRIVATE_LABEL_TEST',age:23,slug:'private-test-profile',anon:true,region:'karachi',photo:'',link:'https://example.com/',order:0,visible:true,actionType:'click'}));
+ const dir=mkdtempSync(tmpdir()+'/site-perf-');const seedDb=new DatabaseSync(dir+'/site.sqlite');seedDb.exec('CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL)');seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('settings','settings',JSON.stringify({title:'Preview',subtitle:'Preview',pageTitle:'Preview',backgroundColor:'#ffffff',textColor:'#111111',frameColor:'#eeeeee',useClick:true,adImage:'',adImageRatio:1,adLink:''}));seedDb.prepare('INSERT INTO records VALUES(?,?,?)').run('private-test-profile','profile',JSON.stringify({_id:'private-test-profile',title:'PRIVATE_PANEL_NAME_TEST',name:'PRIVATE_GENERATED_NAME_TEST',label:'PRIVATE_LABEL_TEST',age:23,slug:'private-test-profile',anon:true,region:'karachi',photo:'/images/test-private.webp',link:'https://example.com/',order:0,visible:true,actionType:'click'}));
  const insertProfile=seedDb.prepare('INSERT INTO records VALUES(?,?,?)');
  for(const [i,phone] of ['12025550101','12025550102'].entries()){
    const id='whatsapp-test-'+i;
    insertProfile.run(id,'profile',JSON.stringify({_id:id,title:i===0?'NARİN':'mira',slug:id,anon:true,region:'karachi',photo:i===0?'/images/test-profile.webp':'/images/test-mira.webp',link:'https://wa.me/'+phone,order:i+1,visible:true,actionType:'whatsapp'}));
  }
  seedDb.close();
- const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,DATA_DIR:dir,HOST:'127.0.0.1',PORT:'3198',PUBLIC_ORIGIN:base},stdio:['ignore','pipe','pipe']});let errors='';child.stderr.on('data',b=>errors+=b);let db;
+ const cookie='__Host-gate='+crypto.randomUUID();
+ const child=spawn(process.execPath,['--import','./tests/performance-gate.mjs','server.mjs'],{
+   env:{SystemRoot:process.env.SystemRoot,NODE_ENV:'test',DATA_DIR:dir,HOST:'127.0.0.1',PORT:'3198',PUBLIC_ORIGIN:origin,TEST_GATE_COOKIE:cookie},
+   windowsHide:true,stdio:['ignore','pipe','pipe']
+ });let errors='';child.stderr.on('data',b=>errors+=b);let db;
  try{
- let ready=false;for(let i=0;i<100;i++){if(child.exitCode!==null||child.signalCode!==null)break;try{if((await fetch(base+'/api/gallery')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,50))}assert(ready,errors);
- for(const path of ['/','/blog/','/casper','/sitemap.xml']){const r=await fetch(base+path);assert.equal(r.status,200,path);if(path==='/'){const html=await r.text();assert.match(html,/client\.js\?v=[a-f0-9]{12}/);assert.match(html,/style\.css\?v=[a-f0-9]{12}/)}}
+ // Contact this port only after our own child has successfully bound it.
+ let startup='';
+ child.stdout.on('data',chunk=>startup+=chunk);
+ for(let i=0;i<100&&!startup.includes(base);i++){
+   if(child.exitCode!==null||child.signalCode!==null)break;
+   await new Promise(r=>setTimeout(r,50));
+ }
+ assert(startup.includes(base),errors||'Local test server did not start');
+ assert.equal((await fetch(base+'/api/gallery')).status,200);
+ assert.equal((await fetch(base+'/casper',{headers:{host:new URL(base).host,cookie}})).status,403);
+ const login=await fetch(base+'/casper');
+ assert.equal(login.status,302);
+ assert.equal(login.headers.get('location'),'/_auth/');
+ assert.equal((await fetch(base+'/casper',{headers:{cookie:'__Host-gate=unavailable'}})).status,503);
+ assert.equal((await fetch(base+'/assets/admin-client.js')).status,401);
+ assert.equal((await fetch(base+'/assets/admin-client.js',{headers:{cookie}})).status,200);
+ for(const path of ['/','/blog/','/casper','/sitemap.xml']){const r=await fetch(base+path,path==='/casper'?{headers:{cookie}}:{});assert.equal(r.status,200,path);if(path==='/'){const html=await r.text();assert.match(html,/client\.js\?v=[a-f0-9]{12}/);assert.match(html,/style\.css\?v=[a-f0-9]{12}/)}}
  const blog=await fetch(base+'/blog/');assert.match(await blog.text(),/href="\/blog\/mic-echo\/"/);
  const article=await fetch(base+'/blog/mic-echo/');assert.equal(article.status,200);assert.match(await article.text(),/freevideo-call-480\.webp/);
  for(const code of ['en','tr']){const localized=await fetch(base+'/blog/'+code+'/');assert.equal(localized.status,200);assert.match(await localized.text(),new RegExp('<html lang="'+code+'" dir="ltr"'))}const old=await fetch(base+'/blog/bn/',{redirect:'manual'});assert.equal(old.status,301);assert.equal(old.headers.get('location'),'/blog/');
@@ -48,18 +91,23 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
    assert.match(html,/chat-profile-grid/);
    assert.doesNotMatch(html,/hreflang=|public-language-menu/);
  }
- assert(!sitemap.includes(base+'/tr/</loc>'));
- assert(!sitemap.includes(base+'/en/</loc>'));
+ assert(!sitemap.includes(origin+'/tr/</loc>'));
+ assert(!sitemap.includes(origin+'/en/</loc>'));
  for(const lang of ['en','tr']){for(const path of ['/bolge/karachi/','/video-chat/pk/','/video-chat/free/']){const response=await fetch(base+'/'+lang+path,{redirect:'manual'});assert.equal(response.status,200);assert.match(await response.text(),new RegExp('<html lang="'+lang+'" dir="ltr"'));}}
  for(const [lang,path] of [['en','prepare-for-a-video-chat'],['tr','windows-11-ekran-kaydi']]){const restored=await fetch(base+'/blog/'+lang+'/'+path+'/');assert.equal(restored.status,200);assert.match(await restored.text(),new RegExp('<html lang="'+lang+'" dir="ltr"'));}
  const missing=await fetch(base+'/tr/missing-page/');assert.equal(missing.status,404);assert.match(await missing.text(),/Sayfa bulunamadı/);
  const publicData=await(await fetch(base+'/api/gallery')).json();const pp=publicData.profiles.find(p=>p._id==='private-test-profile');assert(pp);assert.notEqual(pp.title,'PRIVATE_PANEL_NAME_TEST');assert(!('name' in pp));assert(!('age' in pp));assert(!('label' in pp));assert(!JSON.stringify(publicData).includes('PRIVATE_PANEL_NAME_TEST'));
  const profileResponse=await fetch(base+'/p/private-test-profile',{redirect:'manual'});assert.equal(profileResponse.status,302);assert.equal(profileResponse.headers.get('location'),'https://example.com/');
- const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{origin:base,'content-type':'application/json',cookie},body:JSON.stringify(body)});
+ const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{origin,'content-type':'application/json',cookie},body:JSON.stringify(body)});
  assert.equal((await post('/api/casper/manage',{action:'trafficSources'})).status,401);
  assert.equal((await post('/api/casper/manage',{action:'health'})).status,401);
  const visit={visitorId:'11111111-1111-4111-8111-111111111111',acquisition:{source:'google'}};assert.equal((await post('/api/visitor',visit)).status,200);await post('/api/visitor',{...visit,acquisition:{source:'facebook'}});
- db=new DatabaseSync(dir+'/site.sqlite');const token='a'.repeat(64);db.prepare('INSERT INTO sessions VALUES(?,?)').run(createHash('sha256').update(token).digest('hex'),Date.now()+60000);const cookie='cas_admin='+token;
+ db=new DatabaseSync(dir+'/site.sqlite');
+ // Even a valid legacy session must not replace the external SSO check.
+ const legacy='a'.repeat(64);
+ db.prepare('INSERT INTO sessions VALUES(?,?)').run(createHash('sha256').update(legacy).digest('hex'),Date.now()+60000);
+ assert.equal((await post('/api/casper/manage',{action:'health'},'cas_admin='+legacy)).status,401);
+ assert.equal((await post('/api/casper/login',{},cookie)).status,410);
  const homeData=await(await fetch(base+'/api/gallery?view=home')).json();
  const publicHomeProfile=homeData.profiles.find(p=>p._id==='private-test-profile');
  assert(HOME_NAMES.includes(publicHomeProfile.title));
@@ -73,7 +121,8 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
    assert(homepage.includes('<h3 dir="auto">'+card.title+'</h3>'));
    if (card.photo) {
      assert(homepage.includes('alt="'+card.title+'"'));
-     assert(homepage.includes('aria-label="'+card.title+' — Message on WhatsApp"'));
+     if(card.actionType==='whatsapp') assert(homepage.includes('aria-label="'+card.title+' — Message on WhatsApp"'));
+     else assert(!homepage.includes('href="/api/profile-contact/'+card._id+'"'));
    }
  }
  assert(!homepage.includes('PRIVATE_PANEL_NAME_TEST'));
@@ -120,7 +169,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.equal((await post('/api/casper/manage',{action:'supportInbox'})).status,401);
  const inbox = await (await post('/api/casper/manage',{action:'supportInbox'},cookie)).json();
  assert.equal(inbox.messages.length,1);
- assert.equal(inbox.messages[0].profileName,pp.title);
+ assert.equal(inbox.messages[0].profileName,publicHomeProfile.title);
  assert.equal(inbox.messages[0].reason,'permission');
  assert.equal((await post('/api/casper/manage',{action:'supportReviewed',id:inbox.messages[0].id},cookie)).status,200);
  assert.deepEqual((await (await post('/api/casper/manage',{action:'supportInbox'},cookie)).json()).messages,[]);
@@ -143,6 +192,10 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.equal((await (await fetch(base+'/api/gallery?view=home')).json()).profiles.find(p=>p._id===pp._id).title,nextName);
  const health=await(await post('/api/casper/manage',{action:'health'},cookie)).json();assert.equal(health.dbOk,true);assert.equal(health.backup.retentionDays,5);
  const added=await(await post('/api/casper/manage',{action:'add',actionType:'click'},cookie)).json();
+ assert.equal(added.ok,true);
+ assert(!(added.id in await panelNames()));
+ const publish=await post('/api/casper/manage',{action:'save',id:added.id,title:'Test profil',photo:'/images/test-private.webp',link:'https://example.org/',order:1,visible:true,actionType:'click'},cookie);
+ assert.equal(publish.status,200);
  assert(HOME_NAMES.includes((await panelNames())[added.id]));
  const hide=await post('/api/casper/manage',{action:'save',id:added.id,title:'Gizli profil',photo:'',link:'',order:1,visible:false,actionType:'click'},cookie);
  assert.equal(hide.status,200);
@@ -168,7 +221,7 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert.equal(daily.total,1);assert.equal(mrow.cost,2);assert.equal(mrow.ratio,25);
  assert.deepEqual([mrow.messenger.visitors,mrow.messenger.entries,mrow.messenger.clickers,mrow.messenger.clicks],[1,1,1,1]);
  const photo=await sharp({create:{width:12,height:12,channels:3,background:'red'}}).png().toBuffer();let urls=[];
- for(let i=0;i<2;i++){const form=new FormData();form.set('photo',new Blob([photo],{type:'image/png'}),'a.png');const response=await fetch(base+'/api/casper/upload',{method:'POST',headers:{origin:base,cookie},body:form});assert.equal(response.status,200);urls.push((await response.json()).url)}
+ for(let i=0;i<2;i++){const form=new FormData();form.set('photo',new Blob([photo],{type:'image/png'}),'a.png');const response=await fetch(base+'/api/casper/upload',{method:'POST',headers:{origin,cookie},body:form});assert.equal(response.status,200);urls.push((await response.json()).url)}
  assert.equal(urls[0],urls[1]);assert.equal(readdirSync(dir+'/uploads').length,1);assert.equal((await fetch(base+urls[0])).status,200);
  }finally{db?.close();if(child.exitCode===null&&child.signalCode===null){const ended=new Promise(r=>child.once('exit',r));child.kill('SIGKILL');await ended;}rmSync(dir,{recursive:true,force:true})}
 });
