@@ -1,37 +1,17 @@
 // Public catalogue reader. A verification page is never an empty catalogue.
 // Do not accept cross-site redirects or persist identifiers from an error page.
-import {readSession, sessionHeaders, refreshSession} from './cf-session.mjs';
+import {browserFetch, closeBrowser} from './cf-session.mjs';
 
 const base='https://escortnews.eu';
 const delay=Math.max(4000,Number(process.env.SCRAPE_DELAY)||4000);
 const maxSize=6*1024*1024;
 let last=0,diagnostic={reason:'',status:0,length:0,title:''};
-let lastRefresh=0;
 export const lastFetch=()=>({...diagnostic});
-export async function close(){}
+export async function close(){ await closeBrowser(); }
 export async function polite(){
   const wait=last+delay+Math.floor(Math.random()*2000)-Date.now();
   if(wait>0)await new Promise(r=>setTimeout(r,wait));
   last=Date.now();
-}
-function browserHeaders(){
-  const session=readSession();
-  const ua=session?.ua||'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-  return {
-    'User-Agent':ua,
-    'Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-    'Accept-Language':'tr-TR,tr;q=0.9,en;q=0.8',
-    'Referer':'https://escortnews.eu/',
-    'Upgrade-Insecure-Requests':'1',
-    'Sec-Fetch-Dest':'document',
-    'Sec-Fetch-Mode':'navigate',
-    'Sec-Fetch-Site':'same-origin',
-    'Sec-Fetch-User':'?1',
-    'sec-ch-ua':'"Chromium";v="131", "Not_A Brand";v="24"',
-    'sec-ch-ua-mobile':'?0',
-    'sec-ch-ua-platform':'"Windows"',
-    ...sessionHeaders(session),
-  };
 }
 function allowed(address,relative=base) {
   try{
@@ -66,10 +46,22 @@ async function readBody(res) {
 export async function fetchHtml(url,{retried=false}={}) {
   diagnostic={reason:'',status:0,length:0,title:''};
   let current=allowed(url);
+  if(!current) return '';
   try{
+    if(process.env.CF_NO_BROWSER!=='1'){
+      const r=await browserFetch(current);
+      if(r){
+        diagnostic.status=r.status||200;
+        diagnostic.length=r.html.length;
+        diagnostic.reason=r.html?pageReason(r.status||200,r.html):'blocked';
+        diagnostic.url=current;
+        if(!diagnostic.reason) return r.html;
+        return '';
+      }
+    }
     for(let step=0;step<4&&current;step++){
       await polite();
-      const res=await fetch(current,{redirect:'manual',signal:AbortSignal.timeout(30000),headers:browserHeaders()});
+      const res=await fetch(current,{redirect:'manual',signal:AbortSignal.timeout(30000),headers:{Accept:'text/html,application/xhtml+xml'}});
       diagnostic.status=res.status;
       if([301,302,303,307,308].includes(res.status)){
         current=allowed(res.headers.get('location'),current);
@@ -77,16 +69,8 @@ export async function fetchHtml(url,{retried=false}={}) {
         continue;
       }
       if(res.status!==200||res.headers.get('cf-mitigated')==='challenge'){
-        const reason=pageReason(res.status,'',res.headers.get('cf-mitigated')==='challenge');
-        await res.body?.cancel();
-        diagnostic.reason=reason;
-        if(reason==='blocked'&&!retried&&Date.now()-lastRefresh>60000){
-          lastRefresh=Date.now();
-          console.warn('Cloudflare challenge algılandı, tarayıcı ile oturum yenileniyor...');
-          const fresh=await refreshSession(current);
-          if(fresh)return fetchHtml(url,{retried:true});
-        }
-        return '';
+        diagnostic.reason=pageReason(res.status,'',res.headers.get('cf-mitigated')==='challenge');
+        await res.body?.cancel();return '';
       }
       const html=await readBody(res);
       diagnostic.length=html.length;
@@ -108,8 +92,6 @@ function attributes(tag) {
 }
 export function parseCards(html,url=base) {
   if(pageReason(200,html))return [];
-  // Use boundaries of each individual card. Image resolution, format and
-  // whether or not the thumbnail is lazy-loaded must not decide membership.
   const clean=html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
   const markers=[...clean.matchAll(/<[a-z][^<>]*\sdata-escort-?id\s*=\s*[^<>]*>/gi)];
   const containers=[...clean.matchAll(/<(?:div|article|li)\b[^<>]*\sclass\s*=\s*(?:"[^"]*\bEscortModel\b[^"]*"|'[^']*\bEscortModel\b[^']*')[^<>]*>/gi)];
