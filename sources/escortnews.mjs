@@ -50,11 +50,48 @@ function attributes(tag) {
     attrs.set(m[1].toLowerCase(),decode(m[2]??m[3]??m[4]));
   return attrs;
 }
+// The original listing places the URL on a neighbouring element, sometimes
+// before the ID, and the 289x351 thumbnail after the ID. Match only within
+// one thumbnail interval so a missing link cannot borrow the next contact.
+function archivedCards(html,url,markers){
+  if(!markers.length||!html.includes('289_351_'))return null;
+  const hashes=[...html.matchAll(/289_351_([0-9a-f]{32})/gi)];
+  if(hashes.length!==markers.length)return null;
+  const rows=[], seen=new Set(), destinations=new Set();
+  let start=0;
+  for(const [i,h] of hashes.entries()){
+    const marker=markers[i];
+    if(marker.index<start||marker.index>=h.index)return null;
+    const fields=attributes(marker[0]);
+    const id=fields.get('data-escortid');
+    if(!id)return null;
+    if(!/^[1-9]\d{0,19}$/.test(id)||seen.has(id))return [];
+    const segment=html.slice(start,h.index);
+    const links=new Set();
+    for(const a of segment.matchAll(/\sdata-url\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)){
+      const raw=decode(a[1]??a[2]);
+      const link=allowed(raw,url);
+      if(raw.startsWith('#')||!link||link===url||new URL(link).pathname==='/')return [];
+      links.add(link);
+    }
+    if(!links.size)return null;
+    if(links.size!==1)return [];
+    const [detailUrl]=links;
+    if(destinations.has(detailUrl))return [];
+    seen.add(id);
+    destinations.add(detailUrl);
+    rows.push({escortId:id,thumbHash:h[1],detailUrl});
+    start=h.index+h[0].length;
+  }
+  return rows;
+}
 export function parseCards(html,url=base) {
   if(pageReason(200,html))return [];
   const clean=html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
   const markers=[...clean.matchAll(/<[a-z][^<>]*\sdata-escort-?id\s*=\s*[^<>]*>/gi)];
   if(markers.length>maxProfiles)return [];
+  const archived=archivedCards(clean,url,markers);
+  if(archived!==null)return archived;
   const containers=[...clean.matchAll(/<(?:div|article|li)\b[^<>]*\sclass\s*=\s*(?:"[^"]*\bEscortModel\b[^"]*"|'[^']*\bEscortModel\b[^']*')[^<>]*>/gi)];
   let parent=-1;
   const byId=new Map(), destinations=new Map();
@@ -103,7 +140,7 @@ export function parseDetail(html){
   const name=decode(html.match(/<h1\b[^>]*>([^<]+)<\/h1>/i)?.[1]||'');
   if(!validName(name)||!(phone||whatsapp))return null;
   const changed=html.match(/Değiştirildi:<\/span>\s*([^<\s]+)/)?.[1]||null;
-  const reported=html.match(/Yaş:<\/span>\s*([^<]*)/i)?.[1]?.trim();
+  const reported=html.match(/Yaş:<\/span>\s*([^<]*)/i)?.[1]?.trim().replace(/^(\d{1,3})\s+yaş(?:ında)?$/iu,'$1');
   const age=reported===undefined?null:Number(reported);
   if(age!==null&&!adultAge(age))return null;
   return {name,phone,whatsapp,changed,age};

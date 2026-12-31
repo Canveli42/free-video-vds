@@ -131,6 +131,16 @@ function previousCount(){
 
 const byId=db.prepare('SELECT * FROM source_profiles WHERE escort_id=?');
 const tooSmall=cards=>cards.length*10<previousCount()*7;
+// Original city-list cadence: at most three tries, with 30/60 s pauses.
+// Stop immediately on access restrictions, Retry-After or malformed data.
+async function getListing(city){
+  for(let attempt=1;attempt<=3;attempt++){
+    const cards=await listCity(city);
+    const {reason,retryAt}=lastFetch();
+    if(cards.length||attempt===3||retryAt||!['network','timeout','empty','upstream'].includes(reason))return cards;
+    await new Promise(r=>setTimeout(r,attempt*30000));
+  }
+}
 async function getSnapshot(settings){
   if(settings.mode==='json'){
     const result=await readJSON(settings);
@@ -138,7 +148,7 @@ async function getSnapshot(settings){
     return result;
   }
   const city=cfg('city_url')||'https://escortnews.eu/tr/escorts/Cyprus/Kyrenia.html';
-  const cards=await listCity(city);
+  const cards=await getListing(city);
   const {status,reason,retryAt}=lastFetch();
   if(!cards.length)return {status,reason:reason||'empty',retryAt};
   if(tooSmall(cards))return {reason:'partial',status};
@@ -262,14 +272,16 @@ function prepareFeed(settings){
     setCfg('feed_mode',settings.mode);
     setCfg('last_failure_reason',cfg('retry_reason')||'blocked');
     console.log('Kaynak için yeniden deneme zamanı bekleniyor');
-    return false;
+    return 'waiting';
   }
   return true;
 }
 
 async function synchronize(settings){
   const {mode}=settings;
-  if(!sourceWrite(()=>prepareFeed(settings)))return '';
+  const ready=sourceWrite(()=>prepareFeed(settings));
+  if(ready==='waiting')return null;
+  if(!ready)return '';
   if(!hasPublicationGate())return recordFailure(mode,{reason:'config'});
   const snapshot=await getSnapshot(settings);
   const {cards,reason,failed,details,status}=snapshot;
@@ -357,6 +369,7 @@ export async function run(){
       console.error('Bildirim teslimi tamamlanamadı, kuyruk korundu');
       process.exitCode=1;
     }
+    if(status===null)return 'waiting';
   }finally{
     release();
   }
@@ -365,6 +378,6 @@ if(import.meta.main??(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).h
   process.once('exit',release);
   for(const [signal,code] of [['SIGINT',130],['SIGTERM',143],['SIGHUP',129]])
     process.once(signal,()=>process.exit(code));
-  await run();
-  if(!process.exitCode && cfg('feed_mode')!=='disabled' && cfg('last_failure_reason'))process.exitCode=2;
+  const result=await run();
+  if(result!=='waiting' && !process.exitCode && cfg('feed_mode')!=='disabled' && cfg('last_failure_reason'))process.exitCode=2;
 }
