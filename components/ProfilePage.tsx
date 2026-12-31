@@ -53,14 +53,13 @@ export default function ProfilePage({ profile, city, lang, settings }: { profile
           <span className="pf-label">{labels.free}</span>
           <div className="pf-id">
             <h1>{title}</h1>
-            <p id="profile-disclosure">{pool && <>{copy.poolPhoto} · </>}{copy.alias}</p>
             <p className="pf-meta">
               {city && <a className="pf-city" href={`/${language}/bolge/${city.slug}/`}>{city.name}</a>}
             </p>
           </div>
           {bio && <section className="pf-about"><h2>{labels.about}</h2><p className="pf-desc">{bio}</p></section>}
           {profile.hasContact && (isWhatsApp || profile.contactKind === 'web') && (
-            <a className={`pf-cta${isWhatsApp ? '' : ' pf-cta-link'}`} href={contactPath(profile._id, optedOut)} aria-describedby="profile-disclosure" target="_blank" rel="noopener noreferrer">
+            <a className={`pf-cta${isWhatsApp ? '' : ' pf-cta-link'}`} href={contactPath(profile._id, optedOut)} target="_blank" rel="noopener noreferrer">
               {isWhatsApp && <WhatsAppIcon />}
               <span>{cta}</span>
             </a>

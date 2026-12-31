@@ -33,7 +33,8 @@ test('all India locales render the home and help forms with complete labels',()=
     assert.ok(home.includes(india.ui.heading) && home.includes(copy.telegramFollow),language);
     assert.ok(home.includes('/api/profile-contact/demo') && home.includes('/'+language+'/help/#contact'));
     assert.ok(!home.includes('<select')&&!home.includes('data-demo-count'));
-    for (const text of [copy.total, copy.oneProfile, copy.poolPhoto, copy.alias]) assert.ok(home.includes(text),language);
+    for (const text of [copy.total, copy.oneProfile]) assert.ok(home.includes(text),language);
+    assert.doesNotMatch(home,/chat-pool-note|chat-pool-label|chat-profile-alias|chat-card-stats/);
     const help=render({page:'support',language,india:regionalCopy(language)});
     assert.ok(help.includes(copy.help) && help.includes(copy.send),language);
     assert.ok(help.includes(copy.measureVisits) && help.includes(copy.privacyPolicy),language);

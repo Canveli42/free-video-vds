@@ -15,7 +15,7 @@ const card = {
 const second = { ...card, _id: 'p2', photo: '/images/user.jpg', contactKind: 'web', manual: true };
 const initial = { settings: {}, profiles: [card, second] };
 
-test('only internal contact routes and labeled pictures in every public card view', () => {
+test('original compact cards, no added captions and only internal contact routes', () => {
   const profiles = [card, second, {...card,_id:'hidden',title:'Hidden profile',visible:false}]
     .map(p => ({ ...p, link: 'https://private.example/contact' }));
   const copy = { ui: {}, facts: [], local: [], steps: [], tips: [], mistakesList: [], faq: [] };
@@ -25,16 +25,19 @@ test('only internal contact routes and labeled pictures in every public card vie
       const html = render({ page, lang, language:lang, profiles, profile:profiles[0],
         city:{slug:'karachi'}, cities:[], country:{}, siblings:[], intent:'free', copy,
         initial:{...initial, profiles} });
-      assert.doesNotMatch(html, /data-demo-count|chat-card-demo|chat-profile-online|chat-indicator-note|private\.example|https:\/\/wa\.me/);
+      assert.doesNotMatch(html, /chat-pool-note|chat-profile-alias|chat-pool-label|chat-indicator-note|private\.example|https:\/\/wa\.me/);
       assert.ok(html.includes('href="/api/profile-contact/p1"'));
       assert.ok(!html.includes('Hidden profile'));
       assert.ok(html.includes('profile=p1&amp;reportToken=version%2B1#contact'));
-      assert.ok(html.includes(label.poolPhoto) && html.includes(label.alias));
+      assert.ok(!html.includes(label.poolPhoto) && !html.includes(label.alias));
       if (page !== 'profile') {
-        assert.equal(html.match(/class="chat-pool-label"/g)?.length, 1);
         assert.ok(html.includes('href="/api/profile-contact/p2"'));
       }
-      if (page === 'home') assert.ok(html.includes(label.total) && html.includes(label.manyProfiles));
+      if (page === 'home') {
+        assert.ok(html.includes(label.manyProfiles));
+        assert.equal(html.match(/class="chat-card-stats"/g)?.length,2);
+        assert.match(html,/class="chat-card-stats"[^>]*aria-label="[^"]+" title="[^"]+"/);
+      }
     }
     const help = render({page:'support', language:lang, reportedProfile:{id:'p1',name:'Alias',reportToken:'version+1'}});
     assert.ok(help.includes('name="reportToken" value="version+1"'));

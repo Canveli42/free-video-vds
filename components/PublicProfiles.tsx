@@ -12,22 +12,12 @@ export type PublicCard = {
   contactKind: 'whatsapp' | 'web' | null; hasContact: boolean; actionType?: 'click' | 'whatsapp';
   reportToken?: string;
 };
-const poolNote: Record<string,string> = {
-  tr:'Fotoğraflar havuzdan seçilir ve yazıştığınız kişiye ait olmayabilir.',
-  en:'Photos come from a shared collection and may not show the person you contact.',
-  ur:'تصاویر ایک مشترکہ مجموعے سے لی جاتی ہیں اور ممکن ہے یہ اس شخص کی نہ ہوں جس سے آپ رابطہ کرتے ہیں۔',
-  hi:'तस्वीरें एक साझा संग्रह से ली गई हैं। हो सकता है कि आप जिस व्यक्ति से बात करें, तस्वीर उसकी न हो।',
-  bn:'ছবিগুলো একটি যৌথ সংগ্রহ থেকে নেওয়া। আপনি যাঁর সঙ্গে কথা বলছেন, ছবিটি তাঁর না-ও হতে পারে।',
-  mr:'फोटो एका सामायिक संग्रहातून घेतले आहेत. तुम्ही ज्या व्यक्तीशी बोलता तिचा फोटो वेगळा असू शकतो.',
-  gu:'ફોટા એક સહિયારા સંગ્રહમાંથી લેવાય છે. તમે જે વ્યક્તિનો સંપર્ક કરો છો તેનો આ ફોટો ન પણ હોય.',
-  ta:'படங்கள் ஒரு பொதுத் தொகுப்பிலிருந்து எடுக்கப்பட்டவை. நீங்கள் தொடர்புகொள்பவரின் படம் வேறாக இருக்கலாம்.',
-  te:'ఫొటోలు ఉమ్మడి సేకరణ నుంచి తీసుకున్నవి. మీరు సంప్రదించే వ్యక్తి ఫొటో ఇది కాకపోవచ్చు.',
-  kn:'ಫೋಟೋಗಳನ್ನು ಹಂಚಿಕೆಯ ಸಂಗ್ರಹದಿಂದ ಆಯ್ಕೆ ಮಾಡಲಾಗಿದೆ. ನೀವು ಸಂಪರ್ಕಿಸುವ ವ್ಯಕ್ತಿಯ ಫೋಟೋ ಇದಾಗಿರದಿರಬಹುದು.',
-  ml:'ചിത്രങ്ങൾ ഒരു പൊതു ശേഖരത്തിൽ നിന്നുള്ളവയാണ്. നിങ്ങൾ ബന്ധപ്പെടുന്ന വ്യക്തിയുടെ ചിത്രമായിരിക്കണമെന്നില്ല.',
-  pa:'ਤਸਵੀਰਾਂ ਸਾਂਝੇ ਸੰਗ੍ਰਹਿ ਵਿੱਚੋਂ ਲਈਆਂ ਜਾਂਦੀਆਂ ਹਨ। ਹੋ ਸਕਦਾ ਹੈ ਤਸਵੀਰ ਉਸ ਵਿਅਕਤੀ ਦੀ ਨਾ ਹੋਵੇ ਜਿਸ ਨਾਲ ਤੁਸੀਂ ਗੱਲ ਕਰਦੇ ਹੋ।',
-  or:'ଫଟୋଗୁଡ଼ିକ ଏକ ସାଧାରଣ ସଂଗ୍ରହରୁ ନିଆଯାଇଛି। ଆପଣ ଯାହାଙ୍କ ସହ କଥା ହୁଅନ୍ତି, ଏହା ତାଙ୍କ ଫଟୋ ହୋଇ ନ ପାରେ।',
-  as:'ফটোবোৰ এটা উমৈহতীয়া সংগ্ৰহৰ পৰা লোৱা হয়। আপুনি যিজনৰ সৈতে কথা পাতে, ফটোখন তেওঁৰ নহ’বও পাৰে।'
+const indicatorNote: Record<string, string> = {
+  tr: '“Çevrimiçi” etiketi ve yanındaki sayı örnektir. Gerçek bağlantı durumunu veya mesaj sayısını göstermez.',
+  en: 'The “Online” label and number are examples. They do not show actual online status or message counts.',
+  ur: 'آن لائن کا نشان اور اس کے ساتھ دیا گیا نمبر صرف مثال ہیں۔ یہ اصل آن لائن حالت یا پیغامات کی تعداد نہیں دکھاتے۔'
 };
+
 export const usesPool = (card: { photo: string }) => card.photo?.startsWith('/images/pool/');
 
 export function reportUrl(language: string, profile: Pick<PublicCard, '_id' | 'reportToken'>) {
@@ -52,6 +42,15 @@ export function hasWebLink(profile: PublicCard) {
   return !!profile.manual && profile.hasContact && profile.contactKind === 'web';
 }
 
+const CHAT_COUNT_INTERVAL_MS = 5 * 60 * 1000;
+const MIN_CHAT_COUNT = 9;
+const MAX_CHAT_COUNT = 66;
+
+function assignChatCount(counter: HTMLElement) {
+  const value = MIN_CHAT_COUNT + Math.floor(Math.random() * (MAX_CHAT_COUNT - MIN_CHAT_COUNT + 1));
+  counter.textContent = String(value);
+}
+
 export default function PublicProfiles({ cards: allCards, language, eager = false, showReport = true, showHeading = true, whatsappOnly = false, india }: {
   india?: IndiaView;
   cards: PublicCard[]; language: PublicLanguage; eager?: boolean; showReport?: boolean; showHeading?: boolean; whatsappOnly?: boolean;
@@ -60,6 +59,37 @@ export default function PublicProfiles({ cards: allCards, language, eager = fals
   const cards = allCards.filter(card => card.visible !== false);
   const grid = useRef<HTMLDivElement>(null);
   const optedOut = useContactOptOut();
+  useEffect(() => {
+    if (whatsappOnly && !india) {
+      grid.current?.querySelectorAll<HTMLElement>('[data-demo-count]:empty').forEach(assignChatCount);
+    }
+  }, [allCards, whatsappOnly, india]);
+
+  useEffect(() => {
+    if (!whatsappOnly || india) return;
+    let nextUpdate = Date.now() + CHAT_COUNT_INTERVAL_MS;
+    let timer: number | undefined;
+
+    function schedule() {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const now = Date.now();
+      if (now >= nextUpdate) {
+        grid.current?.querySelectorAll<HTMLElement>('[data-demo-count]').forEach(assignChatCount);
+        nextUpdate = now + CHAT_COUNT_INTERVAL_MS;
+      }
+      timer = window.setTimeout(schedule, nextUpdate - now);
+    }
+
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [whatsappOnly,india]);
+
+
 
   useEffect(() => {
     if (!whatsappOnly || !grid.current || !('IntersectionObserver' in window)) return;
@@ -115,10 +145,9 @@ export default function PublicProfiles({ cards: allCards, language, eager = fals
       motion.removeEventListener('change', refresh);
     };
   }, [allCards, whatsappOnly]);
-  const poolText = cards.some(usesPool) ? poolNote[india?.lang || language] || poolNote.en : '';
+  const legend = indicatorNote[language] || indicatorNote.en;
   return <section className="chat-profiles" aria-label={copy.profiles}>
     {showHeading && <h2>{copy.profiles}</h2>}
-    {poolText && <p className="chat-pool-note" dir="auto">{poolText}</p>}
     {cards.length === 0 && <p className="chat-profile-empty">{india?.ui.empty || siteUi[language].empty}</p>}
     <div className="chat-profile-grid" ref={grid}>
       {cards.map((profile, index) => {
@@ -128,7 +157,6 @@ export default function PublicProfiles({ cards: allCards, language, eager = fals
         const action = whatsapp ? copy.whatsapp : copy.open;
         const report = reportUrl(india?.lang || language, profile);
         const pool = usesPool(profile);
-        const disclosure = `card-note-${encodeURIComponent(profile._id)}`;
         return <article className="chat-profile-card" key={profile._id}>
           <div className="chat-profile-media">
             {profile.photo ? <img className="chat-profile-photo"
@@ -136,9 +164,20 @@ export default function PublicProfiles({ cards: allCards, language, eager = fals
             loading={eager && index < 3 ? 'eager' : 'lazy'}
             fetchpriority={eager && index === 0 ? 'high' : undefined}
             alt={pool ? '' : profile.title} /> : <div className="chat-profile-photo chat-profile-placeholder">{copy.noPhoto}</div>}
-            {pool && <span className="chat-pool-label" id={disclosure + '-photo'}>{copy.poolPhoto}</span>}
+            {whatsappOnly && !india && profile.photo && href && <div className="chat-card-stats" dir="ltr" role="img" aria-label={legend} title={legend}>
+              <span className="chat-profile-online">{language === 'tr' ? 'Çevrimiçi' : 'Online'}</span>
+              <span className="chat-card-demo" dir={language === 'ur' ? 'rtl' : 'ltr'}>
+                <span className="chat-demo-value">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-4 3v-3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5Z"/>
+                  </svg>
+                  <span className="chat-demo-description">{legend}</span>
+                  <span data-demo-count="" translate="no" />
+                </span>
+              </span>
+            </div>}
             {href && <a className="chat-profile-cover" href={href} target="_blank" rel="noopener noreferrer"
-              aria-label={`${profile.title} — ${action}`} aria-describedby={pool ? `${disclosure}-photo ${disclosure}` : disclosure} />}
+              aria-label={`${profile.title} — ${action}`} />}
             <span className={`chat-profile-badge${href ? '' : ' is-off'}`}>{href && whatsapp && <WhatsAppIcon />}<span>{href ? (whatsapp ? 'WhatsApp' : action) : copy.noContact}</span></span>
           </div>
           <div className="chat-profile-details">
@@ -151,7 +190,6 @@ export default function PublicProfiles({ cards: allCards, language, eager = fals
               </svg> : copy.report}
             </a>}
           </div>
-          <small className="chat-profile-alias" id={disclosure}>{copy.alias}</small>
         </article>;
       })}
     </div>

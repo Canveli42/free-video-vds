@@ -72,7 +72,8 @@ export default function Gallery({ initial, initialError, blogMode = 'hidden', bl
       </h1>
       {data && <>
         <p className="chat-list-count">
-          <span>{homepage.total}</span>{' '}
+          <span>{india ? homepage.total : language==='tr'?'Çevrimiçi listesi':language==='ur'?'آن لائن فہرست':'Online list'}</span>
+          <span aria-hidden="true"> · </span>
           <strong>{cards.length.toLocaleString(pageLanguage)} {cards.length === 1 ? homepage.oneProfile : homepage.manyProfiles}</strong>
         </p>
         <PublicProfiles cards={cards} language={language} india={india} eager whatsappOnly showHeading={false} />
