@@ -399,7 +399,7 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
         </form>
       </details>
       <TrafficSources/>
-      <SystemHealth syncInfo={syncInfo}/>
+      <SystemHealth/>
       <SupportInbox manage={manage} pending={pending} onChange={refresh}/>
       {!!detachedLocks.length && <details className="fv-archive">
         <summary>Eski kilitli kartlar <span>{detachedLocks.length}</span></summary>

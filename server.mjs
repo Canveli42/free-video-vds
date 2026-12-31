@@ -297,8 +297,7 @@ app.post('/api/casper/manage',origin,auth,async(req,res)=>{try{const b=req.body|
  if(b.action==='supportReviewed'){const ok=support.markReviewed(b.id);return res.status(ok?200:404).json({ok})}
  if(b.action==='health'){
    const report=operations.status(),source=sourceStatus();
-   const warning=source.feedMode==='disabled'?'Kaynak bağlantısı bekleniyor.':source.stale?'Tam liste güncellemesi gecikmiş.':'';
-   return res.json({...report,source,connection:connectionSummary(req),status:warning&&report.status==='ok'?'warning':report.status,warnings:warning?[...report.warnings,warning]:report.warnings});
+   return res.json({...report,source,connection:connectionSummary(req)});
  }
  if(b.action==='saveMessengerSpend'){
   const result=saveCampaignSpend(db,b,dayKey());

@@ -3,15 +3,13 @@ type Health={at:string;status:'ok'|'warning'|'critical';cpu:number|null;memory:n
 const count=(n:number|null)=>n==null?'—':n.toLocaleString('tr-TR');
 const size=(n:number|null)=>n===null?'—':n>0&&n<1024**2?Math.ceil(n/1024).toLocaleString('tr-TR')+' KB':n>=1024**3?(n/1024**3).toFixed(2)+' GB':(n/1024**2).toFixed(1)+' MB';
 const date=(s:string|null)=>s?new Date(s).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}):'Henüz yok';
-export default function SystemHealth({syncInfo}:{syncInfo?:{lastComplete:number; stale:boolean; feedMode:string}}){
+export default function SystemHealth(){
  const [data,setData]=useState<Health|null>(null),[error,setError]=useState(false);
- const syncWarning=syncInfo?.feedMode==='disabled'||syncInfo?.stale;
  useEffect(()=>{let stopped=false,busy=false;const controller=new AbortController();
  async function refresh(){if(busy||document.visibilityState==='hidden')return;busy=true;try{const response=await fetch('/api/casper/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'health'}),signal:controller.signal});if(!response.ok)throw Error();const next=await response.json();if(!stopped){setData(next);setError(false)}}catch{if(!stopped)setError(true)}finally{busy=false}}
  void refresh();const timer=window.setInterval(refresh,60000);document.addEventListener('visibilitychange',refresh);return()=>{stopped=true;controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh)};
  },[]);
- return <section className="traffic-panel" aria-labelledby="system-health-title"><div className="traffic-heading"><div><h2 id="system-health-title">Sunucu ve otomatik bakım</h2><p>CPU, RAM, disk ve yerel yedekler</p></div>{data&&<strong role="status">{data.status==='critical'?'Kritik durum':data.status==='warning'||syncWarning?'Kontrol gerekli':'Normal'}</strong>}</div>
- {syncWarning&&<p role="status" className="manual-error">{syncInfo?.feedMode==='disabled'?'Otomatik veri çekme kapalı.':'Tam kaynak güncellemesi bekleniyor.'} <a href="#source-title">Kaynak takibini aç</a></p>}
+ return <section className="traffic-panel" aria-labelledby="system-health-title"><div className="traffic-heading"><div><h2 id="system-health-title">Sunucu ve otomatik bakım</h2><p>CPU, RAM, disk ve yerel yedekler</p></div>{data&&<strong role="status">{data.status==='critical'?'Kritik durum':data.status==='warning'?'Kontrol gerekli':'Normal'}</strong>}</div>
  {error&&<p role="alert" className="error">Sunucu durumu yenilenemedi. Son ölçüm gösteriliyor.</p>}
  {!data&&!error&&<p>Sunucu durumu yükleniyor…</p>}
  {data&&<><div className="visitor-metrics" aria-label="Sunucu kaynakları">{[['CPU',data.cpu],['RAM',data.memory],['Disk',data.disk]].map(([label,value])=><div className="visitor-metric" key={String(label)}><span>{label}</span><strong>{value===null?'—':'%'+value}</strong></div>)}</div>
