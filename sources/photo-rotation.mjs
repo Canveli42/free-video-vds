@@ -1,3 +1,5 @@
+import {partitionCards} from '../lib/card-target.mjs';
+import {permissionRows,publicationState} from '../lib/publication.mjs';
 import {homeDisplayNames} from '../lib/home-display-names.mjs';
 
 export const PERIOD = 12 * 60 * 60 * 1000;
@@ -5,6 +7,29 @@ const RETRY = 5 * 60 * 1000;
 export const checkpoint = 'last_full_photo_rotation';
 const thumb = file => '/images/pool/t/' + file;
 const fileFor = photo => /^\/images\/pool\/(?:t\/)?([^/]+)$/.exec(photo || '')?.[1];
+
+// Take this snapshot inside each write transaction, including the midpoint.
+// A cleared file may still belong to a hidden or pending manual card, whose
+// image is stored only in records and won't be excluded by photo_pool.in_use.
+export function approvedRotation(db) {
+  const {media} = publicationState(db);
+  const rows = permissionRows(db);
+  const eligible = rows.filter(row=>row.approved && row.visible && media.has(fileFor(row.photo)));
+  const {cards} = partitionCards(eligible.map(row=>({...row,_id:row.id})));
+  const active = new Set(cards.map(card=>card.id));
+  const reserved = new Set();
+  for (const row of rows) {
+    if(active.has(row.id))continue;
+    const file=fileFor(row.photo?.split(/[?#]/,1)[0]);
+    if(!file)continue;
+    reserved.add(file);
+    try {reserved.add(decodeURIComponent(file));} catch {}
+  }
+  return {
+    allows:id=>active.has(id),
+    allowsFile:file=>media.has(file)&&!reserved.has(file)
+  };
+}
 
 function plan(cards, photos) {
   if (photos.length < cards.length) return null;
@@ -48,12 +73,13 @@ export function assignPhotos(db, cards, choices, now, logSwap, round = now) {
     take.run(card.owner, now, photo.id);
     remember.run(card.owner, photo.id, now);
     if (card.escort_id) photoId.run(photo.id, card.escort_id);
-    setPhoto.run(thumb(photo.file), card.id);
+    if(setPhoto.run(thumb(photo.file), card.id).changes!==1)
+      throw Error('Automatic photo assignment failed');
     logSwap(card.owner, card.title);
   });
 }
 
-export function rotatePhotos(db, now, available, logSwap) {
+export function rotatePhotos(db, now, available, logSwap, eligibility) {
   const lastRun = db.prepare('SELECT value FROM source_config WHERE key=?');
   const due = () => Number(lastRun.get(checkpoint)?.value || 0) + PERIOD;
   const next = due();
@@ -65,6 +91,7 @@ export function rotatePhotos(db, now, available, logSwap) {
       db.exec('COMMIT');
       return { next: currentDue };
     }
+    const access=eligibility?.(db);
     const rows = db.prepare(`SELECT r.id, json_extract(r.data,'$.photo') AS photo,
       json_extract(r.data,'$.title') AS title, json_extract(r.data,'$.name') AS name, coalesce(json_extract(r.data,'$.visible'),1) AS visible,
       s.escort_id, s.locked, s.auto_hidden
@@ -72,7 +99,7 @@ export function rotatePhotos(db, now, available, logSwap) {
     const cards = [], reserved = new Set();
     for (const row of rows) {
       const oldFile = fileFor(row.photo);
-      if (row.visible && !row.locked && !row.auto_hidden) {
+      if (row.visible && !row.locked && !row.auto_hidden && (!access||access.allows(row.id))) {
         cards.push({...row, oldFile, owner: row.escort_id ?? 'manual:' + row.id});
       } else if (oldFile) {
         reserved.add(oldFile);
@@ -83,19 +110,20 @@ export function rotatePhotos(db, now, available, logSwap) {
       AND NOT EXISTS(SELECT 1 FROM records WHERE id=substr(photo_pool.profile_id,8) AND kind='profile')`);
     const pool = db.prepare('SELECT id,file,in_use,profile_id FROM photo_pool ORDER BY random()').all()
       .filter(p => ((!p.in_use && p.profile_id===null) || owners.has(p.profile_id)) &&
-        !reserved.has(p.file) && /^[a-zA-Z0-9_-]+\.(?:jpg|jpeg|webp|png)$/.test(p.file) && available(p.file));
+        !reserved.has(p.file) && (!access||access.allowsFile(p.file)) &&
+        /^[a-zA-Z0-9_-]+\.(?:jpg|jpeg|webp|png)$/.test(p.file) && available(p.file));
     // Plan the whole grid at once, including each manual card's previous file.
     // Never displace a source-owned slot when the spare pool is exhausted.
     const manual = db.prepare(`SELECT id, json_extract(data,'$.title') AS title,
         json_extract(data,'$.file') AS oldFile FROM records
       WHERE kind='manual_profile' AND coalesce(json_extract(data,'$.visible'),1)=1
         AND nullif(json_extract(data,'$.link'),'') IS NOT NULL
-      ORDER BY nullif(json_extract(data,'$.file'),'') IS NULL, rowid`).all();
-    const capacity = Math.max(0, pool.length - cards.length);
-    for (const row of manual.slice(0,capacity)) cards.push({...row,manual:true});
+      ORDER BY nullif(json_extract(data,'$.file'),'') IS NULL, rowid`).all()
+      .filter(row=>!access||access.allows(row.id));
+    for (const row of manual) cards.push({...row,manual:true});
     // The plan consumes previously unused images first. Mix the selection
     // order so the last manual row is not always given a reused image.
-    if (manual.length && capacity) {
+    if (manual.length) {
       for (let i=cards.length-1;i>0;i--) {
         const j=Math.floor(Math.random()*(i+1));
         [cards[i],cards[j]]=[cards[j],cards[i]];
@@ -107,10 +135,6 @@ export function rotatePhotos(db, now, available, logSwap) {
       return {next: now + RETRY, changed: 0};
     }
     assignPhotos(db, cards, choices, now, logSwap);
-    for (const row of manual.slice(capacity)) {
-      db.prepare(`UPDATE records SET data=json_set(data,'$.file','','$.round',?)
-        WHERE id=? AND kind='manual_profile'`).run(now,row.id);
-    }
     homeDisplayNames(db, cards.map(card => ({_id:card.id, title:card.title, name:card.name})), true);
     db.prepare('INSERT OR REPLACE INTO source_config(key,value) VALUES(?,?)').run(checkpoint, String(now));
     db.exec('COMMIT');

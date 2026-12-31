@@ -1,3 +1,4 @@
+import {publicationState} from './lib/publication.mjs';
 import {randomInt, randomUUID} from 'node:crypto';
 import {targetKey} from './lib/card-target.mjs';
 import {existsSync} from 'node:fs';
@@ -44,16 +45,34 @@ function assignSparePhotos(models, free, exists) {
 }
 
 export function manualProfiles(db, displayed = [], exists = available, now = Date.now()) {
-  const rows = db.prepare("SELECT data FROM records WHERE kind='manual_profile' ORDER BY rowid").all();
+  if(db.isTransaction)return selectManual(db,displayed,exists,now);
+  // Use a read transaction for the normal case. Retry selection from the latest
+  // snapshot under a write lock only when a read snapshot could not be upgraded.
+  for(let pass=0;pass<2;pass++){
+    db.exec(pass?'BEGIN IMMEDIATE':'BEGIN');
+    try{
+      const result=selectManual(db,displayed,exists,now);
+      db.exec('COMMIT');
+      return result;
+    }catch(error){
+      if(db.isTransaction)db.exec('ROLLBACK');
+      if(pass || (error.errcode & 255)!==5)throw error;
+    }
+  }
+}
+function selectManual(db, displayed, exists, now) {
+  const rows = db.prepare("SELECT data FROM records WHERE kind='manual_profile' AND COALESCE(json_extract(data,'$.visible'),1)<>0 ORDER BY rowid").all();
   if (!rows.length) return [];
   const models = rows.map(row => JSON.parse(row.data));
   const taken = new Set(displayed.map(p => p.photo));
   const pool = db.prepare('SELECT file FROM photo_pool WHERE in_use=0 AND profile_id IS NULL').all();
   // Include hidden cards and stale pool bookkeeping as well as the rendered snapshot.
   for (const {photo} of db.prepare("SELECT json_extract(data,'$.photo') AS photo FROM records WHERE kind='profile'").all()) taken.add(photo);
+  for(const {file} of db.prepare("SELECT json_extract(data,'$.file') AS file FROM records WHERE kind='manual_profile' AND json_extract(data,'$.visible')=0").all())if(file)taken.add(thumb(file));
   const free = new Set(pool.map(p => p.file).filter(file =>
     /^[a-zA-Z0-9_-]+\.(?:jpg|jpeg|webp|png)$/.test(file) &&
     !taken.has(thumb(file)) && !taken.has('/images/pool/'+file)));
+  const policy=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='publication_grants'").get()?publicationState(db):null;
   const anchor = Number(db.prepare('SELECT value FROM source_config WHERE key=?').get(checkpoint)?.value) || 0;
   // If the automatic pool has no active cards, its checkpoint may stop
   // advancing. Allow a normal five-minute retry before following its cadence.
@@ -68,7 +87,13 @@ export function manualProfiles(db, displayed = [], exists = available, now = Dat
     return count.get(m._id,trDate.format(round),trDate.format(now)).n;
   };
   for (const m of models) {
-    if (m.round !== round || !m.file || !free.delete(m.file) || !exists(m.file)) {
+    const usable=!!(m.file&&free.delete(m.file)&&exists(m.file));
+    if (usable && policy) {
+      // Only the common scheduler rotates an approved card. An unreviewed
+      // draft must keep the exact image that the moderator is reviewing.
+      continue;
+    }
+    if (m.round !== round || !usable) {
       // New cards, missing files or images reclaimed by an automatic card.
       m.round = round;
       m.base = midpoint ? 0 : clicks(m);
@@ -78,7 +103,12 @@ export function manualProfiles(db, displayed = [], exists = available, now = Dat
   }
   // The six-hour swap belongs exclusively to the shared scheduler. A request
   // arriving at the boundary must never trigger a second, manual-only swap.
-  assignSparePhotos(refresh, free, exists);
+  if(policy){
+    const active=refresh.filter(p=>policy.grants.get(p._id)?.approved);
+    assignSparePhotos(active,free,f=>policy.media.has(f)&&exists(f));
+    for(const p of active)free.delete(p.file);
+    assignSparePhotos(refresh.filter(p=>!policy.grants.get(p._id)?.approved),free,exists);
+  }else assignSparePhotos(refresh, free, exists);
   const changed = models.map((m,i)=>({id:m._id,data:JSON.stringify(m),old:rows[i].data})).filter(r=>r.data!==r.old);
   if (changed.length) {
     // Bound writes to the manual records and commit both sides of a swap together.
@@ -94,8 +124,8 @@ export function manualProfiles(db, displayed = [], exists = available, now = Dat
       throw err;
     }
   }
-  return models.map(({_id,title,link,actionType,order,file}) => ({
-    _id, title, link, actionType, order, visible:true, manual:true, photo:file ? thumb(file) : ''
+  return models.map(({_id,title,link,actionType,order,file,visible}) => ({
+    _id, title, link, actionType, order, visible:visible!==false, manual:true, photo:file ? thumb(file) : ''
   }));
 }
 

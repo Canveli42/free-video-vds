@@ -1,3 +1,8 @@
+/** Public links contain a card ID only. Resolve the current approved destination on the server. */
+export function contactPath(id: string, optedOut: boolean): string {
+  return `/api/profile-contact/${encodeURIComponent(id)}${optedOut ? '?optout=1' : ''}`;
+}
+
 // Drop the domestic trunk prefix when a Turkish mobile already has its country code.
 function internationalMobile(digits: string): string {
   return digits.replace(/^900(5\d{9})$/, '90$1');

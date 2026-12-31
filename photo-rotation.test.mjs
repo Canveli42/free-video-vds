@@ -5,7 +5,8 @@ import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {HOME_NAMES} from './lib/home-display-names.mjs';
-import {rotatePhotos} from './sources/photo-rotation.mjs';
+import {approvedRotation,rotatePhotos} from './sources/photo-rotation.mjs';
+import {permissionRows,reviewPublication} from './lib/publication.mjs';
 
 test('all visible cards rotate atomically every twelve hours, including when the pool is full', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'photo-rotation-'));
@@ -29,9 +30,12 @@ test('all visible cards rotate atomically every twelve hours, including when the
       if (i!==3) db.prepare('INSERT INTO source_profiles(escort_id,profile_id,photo_id,first_seen,last_seen,locked,detail_url) VALUES(?,?,?,0,0,?,?)')
         .run(String(i), id, i, Number(i===4), 'https://example.test/' + i);
     }
+    for(const {id,version,visible} of permissionRows(db)){
+      if(visible)assert.equal(reviewPublication(db,{id,version,approve:true,confirmed:true},'fixture'),200);
+    }
     const photos = () => db.prepare("SELECT json_extract(data,'$.photo') AS photo FROM records WHERE kind='profile' ORDER BY id").all().map(r=>r.photo);
     const event = (id, name) => logEvent(id, 'swap', name, null);
-    const tick = (t, available=()=>true, log=event) => rotatePhotos(db,t,available,log);
+    const tick = (t, available=()=>true, log=event) => rotatePhotos(db,t,available,log,approvedRotation);
     const start = Date.UTC(2026,0,1), interval = 12*60*60*1000;
     const {publicGallery, get} = await import('./storage.mjs');
     const names = () => Object.fromEntries(db.prepare('SELECT profile_id,name FROM home_display_names').all().map(r=>[r.profile_id,r.name]));
@@ -76,7 +80,7 @@ test('all visible cards rotate atomically every twelve hours, including when the
     const counts=db.prepare('INSERT INTO clicks(profile_id,day,total) VALUES(?,?,?) ON CONFLICT(profile_id,day) DO UPDATE SET total=total+excluded.total');
     counts.run('card1','2026-02-01',1000);
     const mid=round+interval/2;
-    const balance=(at,log=event)=>balancePhotos(db,at,()=>true,log);
+    const balance=(at,log=event)=>balancePhotos(db,at,()=>true,log,approvedRotation);
     const original=photos(), originalNames=names();
     assert.equal(balance(round),mid);
     counts.run('card2','2026-02-01',2);

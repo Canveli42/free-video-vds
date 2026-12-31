@@ -1,4 +1,4 @@
-#!/bin/bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 umask 077
-exec python3 "$(dirname "$(readlink -f "$0")")/backup.py"
+exec /usr/bin/python3 -I /usr/local/sbin/free-video-backup.py

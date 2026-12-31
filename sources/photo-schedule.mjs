@@ -2,7 +2,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {db} from './db.mjs';
 import {logEvent} from './events.mjs';
-import {rotatePhotos} from './photo-rotation.mjs';
+import {approvedRotation,rotatePhotos} from './photo-rotation.mjs';
 
 import {balancePhotos} from './photo-balance.mjs';
 import {manualProfiles} from '../manual-models.mjs';
@@ -26,13 +26,13 @@ export function schedulePhotoRotation(dataDir) {
       if (!sourceSyncRunning(lock)) {
         const now = Date.now();
         const available = file => existsSync(resolve(folder, file)) || existsSync(resolve(bundled, file));
-        const result = rotatePhotos(db, now, available, (owner, name) => logEvent(owner, 'swap', name, null));
+        const result = rotatePhotos(db, now, available, (owner, name) => logEvent(owner, 'swap', name, null), approvedRotation);
         // If a source import reclaimed a manual image, resolve that before
         // snapshotting any eligible photo IDs for the shared balance round.
         try { manualProfiles(db,[],available,now); }
         catch (error) { console.error('Manual photo refresh failed',error.code || 'manual-photos'); }
         next = Math.min(result.next, balancePhotos(db, now, available,
-          (owner, name) => logEvent(owner, 'swap', name, '6 saatlik tıklama dengesi')));
+          (owner, name) => logEvent(owner, 'swap', name, '6 saatlik tıklama dengesi'), approvedRotation));
         if (result.changed) console.log('Photo rotation:', result.changed, 'profiles');
       }
     } catch (error) { console.error('Photo rotation:', error.message); }

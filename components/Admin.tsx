@@ -1,7 +1,8 @@
 import { uploadPhoto } from '../lib/photo-upload.mjs';
 import TrafficSources from './TrafficSources';
 import SystemHealth from './SystemHealth';
-import ManualModels, { PublicationStatus, type ManualProfile } from './ManualModels';
+import SupportInbox from './SupportInbox';
+import ManualModels, { PublicationStatus, PublicationReview, ReviewButton, type ManualProfile, type Permission } from './ManualModels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GalleryData } from './Gallery';
 import { profileDestination } from '../lib/profile-link';
@@ -27,25 +28,31 @@ async function manage(body: Record<string, unknown>, signal?: AbortSignal) {
 type VisitorMetrics = { last30Minutes: number; yesterday: number; today: number; activeNow: number; asOf: string; lastRecordedAt?: string | null };
 type HomeNames = Record<string, string>;
 type ProfileClickStats = { today: Record<string, number>; yesterday: Record<string, number>; asOf: string };
-type SyncInfo = { lastRun: number; lastSuccess: number; lastCount: number; failedRounds: number; reason?: string; code?: string | number };
+type SyncInfo = {
+  lastRun: number; lastSuccess: number; lastCount: number; failedRounds: number; reason?: string; code?: string | number;
+  lastComplete: number; nextAttempt: number; stale: boolean; feedMode: 'json' | 'html' | 'disabled';
+};
+type DetachedLock = { escortId: string; name: string; locked: true };
 function timeLabel(stamp: number) {
   return stamp > 0 && Number.isFinite(new Date(stamp).getTime())
     ? new Date(stamp).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     : 'Kayıt yok';
 }
-function SourceSummary({ info, legacyRun, loading }: { info?: SyncInfo; legacyRun: string | null; loading: boolean }) {
-  const [stamp, count] = (legacyRun || '').split(':').map(Number);
-  if (!info && !stamp) return <p className="hint">{loading ? 'Kaynak bilgisi yükleniyor…' : 'Son kaynak kontrolü ve başarılı çekim bilgisi alınamadı.'}</p>;
-  const last = Number(info?.lastRun || stamp);
-  const success = Number(info?.lastSuccess || (!info && count > 0 ? stamp : 0));
-  const total = Number(info?.lastCount ?? count);
-  const failed = info ? info.failedRounds > 0 || !!info.reason || (!!info.code && Number(info.code) !== 200) : count === 0;
+function SourceSummary({ info, loading }: { info?: SyncInfo; loading: boolean }) {
+  if (!info) return <p className="hint">{loading ? 'Kaynak bilgisi yükleniyor…' : 'Kaynak bilgisi alınamadı.'}</p>;
+  const failed = info.failedRounds > 0 || !!info.reason || (!!info.code && Number(info.code) !== 200);
+  const disabled = info.feedMode === 'disabled';
   return <>
     <p className="hint">
-      Son başarılı çekim · <strong>{timeLabel(success)}</strong>{success > 0 && Number.isFinite(total) && total > 0 ? ' · ' + total + ' ilan' : ''}
-      <br/>Son deneme · {timeLabel(last)} (Türkiye saati)
+      Kaynak · <strong>{{ json: 'JSON', html: 'HTML', disabled: 'Kapalı' }[info.feedMode] || 'Bilinmiyor'}</strong> · Türkiye saati
+      <br/>Son başarılı liste · <strong>{timeLabel(info.lastSuccess)}</strong>{info.lastSuccess > 0 && info.lastCount > 0 ? ' · ' + info.lastCount + ' ilan' : ''}
+      <br/>Son tam güncelleme · <strong>{timeLabel(info.lastComplete)}</strong>
+      <br/>Son deneme · {timeLabel(info.lastRun)}
+      {!disabled && info.nextAttempt > 0 && <> · Sonraki deneme · {timeLabel(info.nextAttempt)}</>}
     </p>
-    {failed && <div className="manual-error" role="status">
+    {disabled ? <p className="manual-error" role="status">Otomatik veri çekme kapalı. {info.reason}</p> :
+      info.stale && <p className="manual-error" role="alert">Tam güncelleme {info.lastComplete ? 'gecikti' : 'henüz doğrulanmadı'}. Liste alınsa bile profil ayrıntıları eski olabilir.</p>}
+    {!disabled && failed && <div className="manual-error" role="status">
       {info?.failedRounds ? 'Art arda ' + info.failedRounds + ' denemede liste alınamadı. ' : info?.reason ? '' : 'Kaynak listesi alınamadı. '}
       {info?.reason}{info?.code && Number(info.code) !== 200 ? ' · HTTP ' + info.code : ''}
     </div>}
@@ -76,6 +83,10 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
   const [manualProfiles, setManualProfiles] = useState<ManualProfile[] | null>(null);
   const [manualError, setManualError] = useState(false);
   const [locks, setLocks] = useState<Record<string, boolean>>({});
+  const [detachedLocks, setDetachedLocks] = useState<DetachedLock[]>([]);
+  const [permissions, setPermissions] = useState(new Map<string, Permission>());
+  const [reviewing, setReviewing] = useState<Permission | null>(null);
+  const [pending, setPending] = useState<number>();
   const [excluded, setExcluded] = useState<Record<string, string>>();
   const [syncInfo, setSyncInfo] = useState<SyncInfo>();
   const [switching, setSwitching] = useState('');
@@ -101,12 +112,16 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
     }
     return map;
   }, [profiles, manualProfiles, locks]);
-  const [curPass, setCurPass] = useState('');
-  const [newPass, setNewPass] = useState('');
+  const review = { permissions, disabled: clickError || !excluded, open: setReviewing };
+  const currentReview = reviewing && permissions.get(reviewing.id);
   const [events, setEvents] = useState<{ id: number; kind: string; detail: string | null; created_at: number; name: string | null }[]>([]);
   const [reportOpen, setReportOpen] = useState(false);
-  const [lastRun, setLastRun] = useState<string | null>(null);
+  const [reportTotal, setReportTotal] = useState(0);
+  const [reportCursors, setReportCursors] = useState<number[]>([]);
+  const [nextBefore, setNextBefore] = useState<number | null>(null);
+  const before = reportCursors.at(-1);
   const [reportError, setReportError] = useState(false);
+  const [clearError, setClearError] = useState('');
   const [clearing, setClearing] = useState(false);
   const [reportLoaded, setReportLoaded] = useState(false);
 
@@ -147,6 +162,9 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
         if (Array.isArray(next.profiles)) setProfiles(next.profiles);
         if (Array.isArray(manual)) setManualProfiles(manual);
         if (sourceLocks) setLocks(sourceLocks);
+        setDetachedLocks(next.detachedLocks || []);
+        setPending(next.supportPending);
+        setPermissions(new Map((next.permissions || []).map((row: Permission) => [row.id, row])));
         setExcluded(next.excluded);
         setSyncInfo(next.syncInfo);
         setClickError(!sourceLocks);
@@ -169,17 +187,22 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
     };
   }, [refreshKey]);
 
-  async function toggleSource(profileId: string, name: string, locked: boolean) {
+  async function toggleSource(profileId: string, name: string, locked: boolean, detached = false) {
     if (switchingRef.current) return;
+    if (detached && !window.confirm('“' + (name || profileId) + '” şu an listede yok. Kilit kaldırılırsa kart kaynağa döndüğünde geçerli yayın izniyle gösterilebilir. Kilit kaldırılsın mı?')) return;
     switchingRef.current = true;
     setSwitching(profileId);
     setSwitchError('');
     setNotice('');
     try {
-      const next = await manage({ action: 'sourceToggle', profileId, expectedLocked: locked, locked: !locked });
+      const target = detached ? { escortId: profileId } : { profileId };
+      const next = await manage({ action: 'sourceToggle', ...target, expectedLocked: locked, locked: !locked });
       if (next.homeNames) setHomeNames(next.homeNames);
-      setLocks(old => ({ ...old, [profileId]: next.locked }));
-      setProfiles(old => old.map(p => p._id === profileId ? { ...p, visible: !next.locked } : p));
+      if (detached) setDetachedLocks(old => old.filter(item => item.escortId !== profileId));
+      else {
+        setLocks(old => ({ ...old, [profileId]: next.locked }));
+        setProfiles(old => old.map(p => p._id === profileId ? { ...p, visible: !next.locked } : p));
+      }
       setNotice((name || 'Profil') + (next.locked ? ' kapatıldı.' : ' için kilit kaldırıldı.'));
     } catch (err) {
       setSwitchError((err as Error).message || 'Kart durumu değiştirilemedi.');
@@ -197,15 +220,41 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
       if (loading) return;
       loading = true;
       try {
-        const d = await manage({ action: 'events' });
-        if (mounted) { setEvents(d.events || []); setLastRun(d.last || null); setReportError(false); setReportLoaded(true); }
+        const d = await manage({ action: 'events', before });
+        if (mounted) {
+          if (before && !d.events.length) { setReportCursors([]); return; }
+          setEvents(d.events);
+          setReportTotal(d.total);
+          setNextBefore(d.nextBefore);
+          setReportError(false);
+          setReportLoaded(true);
+        }
       } catch { if (mounted) setReportError(true); }
       finally { loading = false; }
     };
-    load();
+    setReportLoaded(false);
+    void load();
     const timer = window.setInterval(load, 60000);
     return () => { mounted = false; window.clearInterval(timer); };
-  }, [reportOpen, clearing]);
+  }, [reportOpen, clearing, before]);
+
+  async function clearReport() {
+    if (clearing || before || !events.length) return;
+    const throughId = events[0].id;
+    if (!window.confirm('Son 7 gündeki ' + reportTotal + ' değişiklik kaydı (tüm sayfalar, #' + throughId + ' ve öncesi) ve bunlara ait bekleyen bildirimler silinecek. Yeni kayıtlar korunacak. Devam edilsin mi?')) return;
+    setClearing(true);
+    setClearError('');
+    try {
+      await manage({ action: 'clearEvents', throughId });
+      setEvents([]);
+      setReportLoaded(false);
+      setNotice('Seçilen dönemin raporu temizlendi.');
+    } catch (err) {
+      setClearError((err as Error).message || 'Rapor temizlenemedi.');
+    } finally {
+      setClearing(false);
+    }
+  }
 
   return <>
     {notice && <div className="notice" role="status">{notice}</div>}
@@ -230,39 +279,58 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
       {metrics && <p className="visitor-metrics-note">Son sorgu: {new Date(metrics.asOf).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' })} · Son ziyaret kaydı: {metrics.lastRecordedAt ? new Date(metrics.lastRecordedAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : 'Henüz yok'}</p>}
       <p className="visitor-metrics-note">Panelin anonim ziyaretçi sayımı · Aktif: son 5 dk içinde siteyi açık tutan ziyaretçi tahmini · Gün başlangıcı Türkiye saatine göredir.</p>
 
+      <SupportInbox manage={manage} pending={pending} onChange={refresh}/>
       <section className="panel" aria-labelledby="source-title">
         <h2 id="source-title">Otomatik kaynak takibi</h2>
-        <SourceSummary info={syncInfo} legacyRun={lastRun} loading={!clickStats && !clickError}/>
+        <SourceSummary info={syncInfo} loading={!clickStats && !clickError}/>
         {clickError && <p className="manual-error" role="alert">Kartlar ve kaynak durumu yenilenemedi. Görünen bilgiler eski olabilir. <button className="text-button" type="button" onClick={refresh}>Tekrar dene</button></p>}
         <details className="source-report" onToggle={e => setReportOpen(e.currentTarget.open)}>
           <summary><span>Son 7 günün raporu</span><small>Otomatik ilanlarda ekleme, kaldırma, ad, numara ve fotoğraf değişiklikleri</small></summary>
           {reportError && <p className="manual-error" role="alert">Rapor güncellenemedi. Liste yeniden kontrol edilecek.</p>}
-          {reportLoaded ? <div className="report-tools">
-            <span className="hint">{events.length} kayıt · 7 günden eskiler otomatik silinir</span>
-            <button className="text-button hint" type="button" disabled={clearing || !events.length} onClick={async () => {
-              setClearing(true);
-              try { await manage({ action: 'clearEvents' }); setEvents([]); }
-              catch { setReportError(true); }
-              finally { setClearing(false); }
-            }}>Raporu temizle</button>
+          {clearError && <p className="manual-error" role="alert">{clearError}</p>}
+          {reportLoaded ? <div className="report-tools" style={{ flexWrap: 'wrap' }}>
+            <span className="hint">Toplam {reportTotal} kayıt · Sayfa {reportCursors.length + 1} · 7 günden eskiler otomatik silinir</span>
+            <div className="manual-buttons">
+              {before && <button className="button" type="button" onClick={() => setReportCursors(old => old.slice(0, -1))}>Daha yeni</button>}
+              {nextBefore && <button className="button" type="button" onClick={() => setReportCursors(old => [...old, nextBefore])}>Daha eski</button>}
+              {!before && <button className="text-button hint" type="button" disabled={clearing || reportError || !events.length}
+                onClick={() => void clearReport()}>{clearing ? 'Temizleniyor…' : 'Tüm sayfaları temizle'}</button>}
+            </div>
           </div> : !reportError && <p className="hint">Rapor yükleniyor…</p>}
           {reportLoaded && !reportError && !events.length && <p className="hint">Bu dönemde kayıtlı değişiklik yok.</p>}
-          {!!events.length && <ul className="report-list">{events.map(e => <li key={e.id} className={'report-item is-' + e.kind}>
+          {reportLoaded && !!events.length && <ul className="report-list" key={before || 0}>{events.map(e => <li key={e.id} className={'report-item is-' + e.kind}>
             <time dateTime={new Date(e.created_at).toISOString()}>{timeLabel(e.created_at)}</time>
             <span className="report-kind">{({ new: 'Yeni ilan', back: 'İlan geri geldi', hidden: 'İlan kalktı', phone: 'Numara değişti', name: 'İsim değişti', swap: 'Fotoğraf değişti' } as Record<string, string>)[e.kind] || e.kind}</span>
             <span className="report-name">{e.name || 'Bilinmeyen'}</span>
             {e.detail && <span className="report-detail" dir="ltr">{e.detail}</span>}
           </li>)}</ul>}
         </details>
+        {!!detachedLocks.length && <details className="source-report">
+          <summary><span>Listede olmayan kilitli kartlar ({detachedLocks.length})</span>
+            <small>Kilit kaldırıldığında yayın izni kontrolü devam eder.</small></summary>
+          <ul className="support-messages">{detachedLocks.map(item => <li key={item.escortId}>
+            <div><bdi>{item.name || 'İsimsiz profil'}</bdi> · <bdi>{item.escortId}</bdi></div>
+            <button className="button" type="button" disabled={!!switching || clickError}
+              onClick={() => void toggleSource(item.escortId, item.name, true, true)}>Kilidi kaldır</button>
+          </li>)}</ul>
+        </details>}
+        {switchError && <p className="manual-error" role="alert">{switchError}</p>}
       </section>
+      {reviewing && <PublicationReview item={reviewing} onClose={() => setReviewing(null)}
+        stale={review.disabled || currentReview?.version !== reviewing.version || currentReview?.approved !== reviewing.approved}
+        save={async approve => {
+          try {
+            await manage({ action: 'publicationReview', id: reviewing.id, version: reviewing.version, approve, confirmed: true });
+            setNotice(approve ? 'Yayın izni kaydedildi.' : 'Yayın izni geri çekildi.');
+          } finally { refresh(); }
+        }}/>}
       <ManualModels manage={manage} models={manualProfiles} setModels={setManualProfiles} clickStats={clickStats}
-        homeNames={homeNames} refresh={refresh} loadError={manualError} targets={targets} excluded={excluded}/>
+        homeNames={homeNames} refresh={refresh} loadError={manualError} targets={targets} excluded={excluded} review={review}/>
       <section className="profile-manager" aria-labelledby="profiles-title">
         <div className="row-heading">
           <h2 id="profiles-title">Otomatik profil kartları ({profiles.length})</h2>
         </div>
-        <p className="hint">İlk satırda kaynak adı, hemen altında ana sayfada görünen ad yer alır. Açık ve kapalı bilgisi kartın kilidini gösterir. Aynı bağlantıya giden kartlardan yalnızca biri yayımlanır.</p>
-        {switchError && <p className="manual-error" role="alert">{switchError}</p>}
+        <p className="hint">Kaynak adının altında ana sayfada görünen ad yer alır. Açık ve kapalı bilgisi kartın kilidini gösterir. Yeni veya değişen iletişim adresi ayrı yayın izni bekler. Aynı bağlantıya giden kartlardan yalnızca biri yayımlanır.</p>
         <div className="profile-switcher" role="group" aria-label="Otomatik profiller">
           {profiles.map((profile, index) => ({ profile, index })).sort((a, b) =>
             Number(!!locks[a.profile._id]) - Number(!!locks[b.profile._id]) ||
@@ -283,6 +351,7 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
                 <small className={`profile-tab-contact${profile.link.trim() ? '' : ' is-empty'}`} dir="ltr" title={profile.link || 'Bağlantı eklenmedi'}>{contactLabel(profile.link)}</small>
               </button>
               {!locked && <PublicationStatus id={id} link={profile.link} targets={targets} excluded={excluded}/>}
+              <ReviewButton id={id} review={review}/>
               {id.startsWith('src') && <button type="button" className={`profile-tab-lock${locked ? ' on' : ''}`}
                 aria-label={profile.title + (locked ? ' kartını aç' : ' kartını kapat')}
                 title={locked ? 'Kartın kilidini kaldır' : 'Kartı geçici olarak kapat'}
@@ -323,9 +392,6 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
             {uploadStatus && <p className="hint" role="status" aria-live="polite">{uploadStatus}</p>}
             {adImage && <div className="ad-settings-preview"><img src={adImage} alt="Reklam görseli önizlemesi"/><button className="text-button hint" type="button" disabled={busy} onClick={() => setAdImage('')}>Reklam görselini kaldır</button></div>}
             <label className="field">Reklam tıklama bağlantısı<input type="text" inputMode="url" value={adLink} placeholder="ornek.com" maxLength={2048} onChange={e => setAdLink(e.target.value)}/></label>
-            <label className="field">Panel şifresi · mevcut<input type="password" value={curPass} autoComplete="current-password" onChange={e => setCurPass(e.target.value)}/></label>
-            <label className="field">Panel şifresi · yeni<input type="password" value={newPass} autoComplete="new-password" minLength={8} maxLength={128} onChange={e => setNewPass(e.target.value)}/></label>
-            <div className="field"><button className="button" type="button" disabled={busy || newPass.length < 8 || !curPass} onClick={async () => { setBusy(true); setError(''); try { await manage({ action: 'password', current: curPass, next: newPass }); setCurPass(''); setNewPass(''); setNotice('Panel şifresi değişti, diğer oturumlar kapatıldı.'); } catch (err) { setError((err as Error).message); } finally { setBusy(false); } }}>Şifreyi değiştir</button></div>
           </div>
           <p className="hint">Reklam görseline bir bağlantı eklersen tıklanınca yeni sekmede açılır.</p>
           {error && <p className="error hint" role="alert">{error}</p>}
@@ -333,7 +399,7 @@ export default function Admin({ initial }: { initial: GalleryData & { homeNames:
         </form>
       </details>
       <TrafficSources/>
-      <SystemHealth/>
+      <SystemHealth syncInfo={syncInfo}/>
     </main>
   </>;
 }

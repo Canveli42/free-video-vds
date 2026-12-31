@@ -4,7 +4,7 @@ import {assignPhotos, checkpoint, PERIOD} from './photo-rotation.mjs';
 
 const stateKey = 'photo_balance_round';
 
-function eligibleCards(db, firstDay, lastDay) {
+function eligibleCards(db, firstDay, lastDay, access) {
   const automatic = db.prepare(`SELECT r.id, json_extract(r.data,'$.title') AS title, json_extract(r.data,'$.link') AS link,
     s.escort_id, p.profile_id AS owner, p.id AS photoId, p.file,
     coalesce((SELECT sum(c.total) FROM clicks c WHERE c.profile_id=r.id AND c.day BETWEEN ? AND ?),0) AS total
@@ -28,11 +28,13 @@ function eligibleCards(db, firstDay, lastDay) {
       AND NOT EXISTS (SELECT 1 FROM records a WHERE a.kind='profile'
         AND json_extract(a.data,'$.photo') IN ('/images/pool/t/' || p.file, '/images/pool/' || p.file))
     ORDER BY r.id`).all(firstDay, lastDay);
-  const rows = automatic.concat(manual).map(c=>({...c,_id:c.id,photo:'/images/pool/t/'+c.file}));
+  const rows = automatic.concat(manual)
+    .filter(c=>!access||(access.allows(c.id)&&access.allowsFile(c.file)))
+    .map(c=>({...c,_id:c.id,photo:'/images/pool/t/'+c.file}));
   return partitionCards(rows).cards;
 }
 
-export function balancePhotos(db, now, available, logSwap) {
+export function balancePhotos(db, now, available, logSwap, eligibility) {
   db.exec('BEGIN IMMEDIATE');
   try {
     const get = db.prepare('SELECT value FROM source_config WHERE key=?');
@@ -44,15 +46,16 @@ export function balancePhotos(db, now, available, logSwap) {
     }
     const save = db.prepare('INSERT OR REPLACE INTO source_config(key,value) VALUES(?,?)');
     const state = JSON.parse(get.get(stateKey)?.value || 'null');
+    const access=eligibility?.(db);
     if (state?.round !== round) {
       const day = dayKey(now);
-      const baseline = now < midpoint ? eligibleCards(db,day,day).map(c => [c.id,c.photoId,c.total]) : [];
+      const baseline = now < midpoint ? eligibleCards(db,day,day,access).map(c => [c.id,c.photoId,c.total]) : [];
       save.run(stateKey, JSON.stringify({round, day, baseline, shared:true, done:now >= midpoint}));
     } else if (!state.done) {
       // A deployment partway through an old round has source baselines in
       // source_config and manual baselines in the records. Migrate once only.
       if (!state.shared) {
-        for (const card of eligibleCards(db,state.day,dayKey(now))) {
+        for (const card of eligibleCards(db,state.day,dayKey(now),access)) {
           if (card.manual && card.round===round && !card.balanced &&
               state.day===dayKey(round) && Number.isFinite(card.base)) {
             state.baseline.push([card.id,card.photoId,card.base]);
@@ -67,7 +70,7 @@ export function balancePhotos(db, now, available, logSwap) {
       }
       const bases = new Map(state.baseline.map(([id,photoId,total]) => [id,{photoId,total}]));
       const ranked = [];
-      for (const card of eligibleCards(db,state.day,dayKey(now))) {
+      for (const card of eligibleCards(db,state.day,dayKey(now),access)) {
         const base = bases.get(card.id);
         if (base?.photoId === card.photoId && available(card.file)) {
           ranked.push({...card, clicks:card.total-base.total});

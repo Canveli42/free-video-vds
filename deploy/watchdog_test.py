@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+import watchdog
 from watchdog import decide
 
 class WatchdogTest(unittest.TestCase):
@@ -29,6 +31,42 @@ class WatchdogTest(unittest.TestCase):
         for i in range(10):
             s,a=self.step(s,now=1000+i*60,internet_ok=False)
             self.assertEqual(a,'observe')
+
+    def test_media_lock_does_not_hide_local_failure_or_enable_reboot(self):
+        state = {}
+        for i in range(9):
+            state, action = self.step(state, now=1000+i*60, media_locked=True,
+                                      internet_ok=False, driver_error=True)
+            self.assertEqual(action, 'observe')
+            self.assertEqual(state['network_fail'], 0)
+        for i in range(3):
+            state, action = self.step(state, now=2000+i*60, media_locked=True, node_ok=False)
+        self.assertEqual(action, 'restart-node')
+
+    def test_paused_watchdog_does_not_probe_or_restart(self):
+        with patch.object(watchdog, 'PAUSE') as pause, patch.object(watchdog, 'Path') as path, \
+             patch.object(watchdog, 'healthy') as healthy, patch.object(watchdog, 'command') as command, \
+             patch.object(watchdog, 'load_state', return_value={'node_fail': 2}), \
+             patch.object(watchdog, 'save_state') as save, patch.object(watchdog.subprocess, 'run') as run:
+            path.return_value.read_text.return_value = 'boot-id'
+            pause.exists.return_value = True
+            watchdog.main()
+            self.assertEqual(save.call_args.args[0]['node_fail'], 0)
+            healthy.assert_not_called()
+            command.assert_not_called()
+            run.assert_not_called()
+
+    def test_watchdog_probes_site_even_with_a_stale_media_lock(self):
+        with patch.object(watchdog, 'PAUSE') as pause, patch.object(watchdog, 'MEDIA_LOCK') as lock, \
+             patch.object(watchdog, 'Path') as path, patch.object(watchdog, 'healthy', return_value=True) as healthy, \
+             patch.object(watchdog, 'ping', return_value=True), patch.object(watchdog, 'load_state', return_value={}), \
+             patch.object(watchdog, 'save_state'), patch.object(watchdog.subprocess, 'run') as run:
+            path.return_value.read_text.return_value = 'boot-id'
+            pause.exists.return_value = False
+            lock.exists.return_value = True
+            watchdog.main()
+            self.assertEqual(healthy.call_count, 2)
+            run.assert_not_called()
 
     def test_network_reboot_and_persistent_cooldown(self):
         s={}

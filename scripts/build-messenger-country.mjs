@@ -1,3 +1,5 @@
+import {countryLookup as validateCountry} from '../lib/messenger-country.mjs';
+import {readFile as readCountry} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,rename} from 'node:fs/promises';
 import {ipv4Number} from '../lib/messenger-country.mjs';
@@ -39,15 +41,18 @@ export async function downloadCountries(request=fetch) {
 }
 
 export async function buildMessengerCountry() {
+  const old=new URL('../dist/messenger-ipv4.bin',import.meta.url);
+  if(process.env.FV_REUSE_COUNTRIES==='1'){validateCountry(await readCountry(old));return}
   try{
     const data=await downloadCountries();
+    validateCountry(data);
     const dir=new URL('../dist/',import.meta.url),tmp=new URL('messenger-ipv4.tmp',dir);
     await mkdir(dir,{recursive:true});
     await writeFile(tmp,data);
     await rename(tmp,new URL('messenger-ipv4.bin',dir));
     console.log('Messenger IPv4 ranges:',(data.length-32)/10);
   }catch(error){
-    // Leave any previously verified file in place. Fresh builds fall back to TR/ZZ.
+    validateCountry(await readCountry(old));
     console.warn('Optional country update skipped:',error.message);
   }
 }

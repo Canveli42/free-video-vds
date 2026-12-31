@@ -1,16 +1,22 @@
-# Otomatik dağıtım kurulumu
+# Free Video işletim notları
 
-Bu depo uygulama kaynak kodunu ve derleme dosyalarını içerir. Canlı veritabanı, yüklenmiş profil fotoğrafları ve `seed.json` depoya alınmaz; sunucuda mevcut halleriyle kalır.
+## Yayın
 
-## GitHub Actions davranışı
+Özel GitHub deposunda main dalının Saga release iş akışı derleme ile testleri çalıştırır. Sunucu yayıncısı başarılı sürümü ve çalışan siteyi denetler. Eski Deploy to Saga VDS iş akışını çalıştırmayın. Yönetici oturumu, işletim sistemi görevleri ve sources altındaki değişiklikler ayrıca sürüm karşılaştırması, yedek ve yetki denetimi gerektirir. Kayıtlı son sürümü elle ilerletmeyin. Panel ve ziyaretçi paketlerini aynı sürümde tutun.
 
-`main` dalına kod gönderildiğinde GitHub Actions kaynakları Node.js 24 ile derler. `VDS_DEPLOY_KEY` deposu sırrı eklenmemişse dağıtımı güvenli biçimde atlar. Sır eklendikten sonra **Actions → Deploy to Saga VDS → Run workflow** ile ilk dağıtımı başlatın. Sonraki `main` güncellemeleri otomatik dağıtılır.
+Yeni kurulumda Node.js 24, Python 3 ve npm ci kullanılır. node scripts/prepare-blog-images.mjs, npm run build, npm test ve deploy altındaki iki Python testini çalıştırın. FV_REUSE_COUNTRIES=1 yalnız doğrulanan dist/messenger-ipv4.bin varsa çevrimdışı derleme yapar. İlk açılış için seed.json gerekmez. Liste boş başlar. Üretimde PUBLIC_ORIGIN, HOST, PORT ve DATA_DIR ortam değerlerini kök kullanıcıya ait korumalı dosyadan sağlayın. Yeni sunucuda yönetici girişi için ortak oturum hizmeti, ters vekil ve TLS ayrıca gereklidir.
 
-## Gerekli bir defalık sunucu ayarı
+## İzinli veri akışı
 
-- `freevideo-deploy` adlı SSH hesabı, `freevideo` grubunda ve yalnızca `free-video` servisini yeniden başlatma izninde olmalı.
-- Hesabın SSH `authorized_keys` dosyasına yalnızca dağıtım için üretilen açık anahtar eklenmeli.
-- GitHub deposunda **Settings → Secrets and variables → Actions** altında `VDS_DEPLOY_KEY` adlı secret oluşturup eşleşen özel anahtarı kaydedin.
-- Sunucunun SSH anahtar parmak izi iş akışında sabitlenmiştir; anahtar değişirse dağıtım bilerek durur.
+Yarım saatte bir free-video-sync.timer çalışır. Çalıştırıcı, freevideo hesabıyla sources/sync.mjs çalıştırır. Yalnız veri dizinine yazabilir. Ayarlar /etc/free-video-feed.env dosyasında root:root 0600 olarak tutulur. Gizli değerleri depoya koymayın.
 
-Dağıtım uygulama dosyalarını `/opt/free-video` içine eşitler; `public/images/`, `seed.json`, `node_modules/` ve `/var/lib/free-video` içindeki canlı veriler korunur.
+- Sağlayıcının tam liste sunan HTTPS uç noktası için SOURCE_FEED_URL ve Bearer anahtarı için SOURCE_FEED_TOKEN tanımlayın. Yönlendirme, URL içine anahtar ve farklı port kabul edilmez.
+- Alternatif olarak, ancak kaynak işletmecisi standart otomatik HTML okumasına izin verdiyse SOURCE_HTML_AUTHORIZED=1 kullanılabilir. Erişim engeli veya eksik veri durumunda diğer yönteme geçilmez.
+- Hiçbiri tanımlı değilse dış istek yapılmaz. Mevcut liste ve son kaynak hata kodu korunur. Yeni ayarlar sonraki zamanlanmış çalışmada okunur.
+- JSON yanıtında complete değeri true olmalı, count ile profiles uzunluğu aynı olmalı. Her kayıtta pozitif sayılardan oluşan escortId metni, sağlayıcıdaki benzersiz HTTPS detailUrl, name, ülke koduyla 8–15 haneli phone metni ve tam sayı age (18–100) gerekir. İsteğe bağlı thumbHash ve changed desteklenir.
+- Boş, eksik, tekrarlı veya önceki boyutun %70 altındaki liste uygulanmaz. Engelde en az 24 saat beklenir. Retry-After daha uzunsa o geçerlidir. Zamanlayıcı çalışsa da paneldeki son tam yenileme ayrıca doğrulanmalıdır.
+- Yeni veya iletişim bilgisi değişen profiller panelde yayın incelemesine düşer. Otomatik dengeleme ve yenileme yalnız onaylanmış havuz fotoğraflarını kullanır. Manuel kayıt gizlendiğinde yayın ve iletişim erişimi birlikte kapanır.
+
+## Kurtarma
+
+Günlük veritabanı kopyası 04.30, tam yedek 05.15 Türkiye saatinde alınır. Geri yükleme ve bütünlük doğrulama adımları deploy/RESTORE.md dosyasındadır. Geri dönüşte çalışan veritabanını eski bir kopyayla değiştirmeden önce son veriyi ayrıca yedekleyin. Geri alma sonrasında ana sayfayı, galeri sayısını, panel girişini ve son tam eşitlemeyi kontrol edin.

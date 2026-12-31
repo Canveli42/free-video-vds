@@ -28,12 +28,14 @@ test('all India locales render the home and help forms with complete labels',()=
     assert.deepEqual(Object.keys(copy).sort(),Object.keys(supportCopy.en).sort());
     assert.deepEqual(Object.keys(copy.reasons).sort(),Object.keys(supportCopy.en.reasons).sort());
     if(language!=='ur' && language!=='en')assert.equal(Object.keys(india.consent).length,12);
-    const initial={settings:{},profiles:[{_id:'demo',title:'A',visible:true,photo:'/images/pool/t/p-01.jpg',link:'https://wa.me/0000000000'}]};
+    const initial={settings:{},profiles:[{_id:'demo',title:'A',visible:true,photo:'/images/pool/t/p-01.jpg',hasContact:true,contactKind:'whatsapp'}]};
     const home=render({page:'home',initial,language,india});
     assert.ok(home.includes(india.ui.heading) && home.includes(copy.telegramFollow),language);
     assert.ok(home.includes('/api/profile-contact/demo') && home.includes('/'+language+'/help/#contact'));
     assert.ok(!home.includes('<select')&&!home.includes('data-demo-count'));
+    for (const text of [copy.total, copy.oneProfile, copy.poolPhoto, copy.alias]) assert.ok(home.includes(text),language);
     const help=render({page:'support',language,india:regionalCopy(language)});
     assert.ok(help.includes(copy.help) && help.includes(copy.send),language);
+    assert.ok(help.includes(copy.measureVisits) && help.includes(copy.privacyPolicy),language);
   }
 });

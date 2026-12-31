@@ -11,6 +11,7 @@ from pathlib import Path
 
 STATE = Path('/var/lib/free-video-watchdog/state.json')
 PAUSE = Path('/etc/free-video-watchdog.disabled')
+MEDIA_LOCK = Path('/var/lib/free-video/.media-maintenance-lock')
 DOMAIN = 'freevideochatlive.com'
 SERVICE_COOLDOWN = 600
 REBOOT_COOLDOWN = 12 * 3600
@@ -64,7 +65,8 @@ def save_state(state):
 def cooldown_ok(state, key, now, interval):
     return key not in state or now - state[key] >= interval
 
-def decide(state, *, now, boot_id, node_ok, origin_ok, internet_ok, driver_error, maintenance=False):
+def decide(state, *, now, boot_id, node_ok, origin_ok, internet_ok, driver_error,
+           maintenance=False, media_locked=False):
     state = dict(state)
     if state.get('boot_id') != boot_id:
         state.update(boot_id=boot_id, node_fail=0, nginx_fail=0, network_fail=0)
@@ -73,7 +75,7 @@ def decide(state, *, now, boot_id, node_ok, origin_ok, internet_ok, driver_error
         return state, 'maintenance'
     state['node_fail'] = 0 if node_ok else state.get('node_fail', 0) + 1
     state['nginx_fail'] = 0 if origin_ok or not node_ok else state.get('nginx_fail', 0) + 1
-    state['network_fail'] = 0 if internet_ok or not (node_ok and origin_ok) else state.get('network_fail', 0) + 1
+    state['network_fail'] = 0 if media_locked or internet_ok or not (node_ok and origin_ok) else state.get('network_fail', 0) + 1
     if state['node_fail'] >= SERVICE_FAILURES and cooldown_ok(state, 'node_restart', now, SERVICE_COOLDOWN):
         state.update(node_restart=now, node_fail=0)
         return state, 'restart-node'
@@ -89,7 +91,9 @@ def main():
     now = int(time.time())
     boot_id = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     state = load_state()
-    maintenance = PAUSE.exists() or Path('/var/lib/free-video/.media-maintenance-lock').exists()
+    # The media lock serializes backups and cleanup only. A stale lock must
+    # never disable local availability checks. Never reboot under that lock.
+    maintenance = PAUSE.exists()
     if maintenance:
         updated, action = decide(state, now=now, boot_id=boot_id, node_ok=True, origin_ok=True,
                                  internet_ok=True, driver_error=False, maintenance=True)
@@ -103,23 +107,26 @@ def main():
         internet_ok = healthy('https://' + DOMAIN + '/')
     driver_error = not internet_ok and recent_driver_error()
     updated, action = decide(state, now=now, boot_id=boot_id, node_ok=node_ok, origin_ok=origin_ok,
-                             internet_ok=internet_ok, driver_error=driver_error, maintenance=maintenance)
+                             internet_ok=internet_ok, driver_error=driver_error, maintenance=PAUSE.exists(),
+                             media_locked=MEDIA_LOCK.exists())
     # Persist cooldown before any recovery action, including reboot.
     save_state(updated)
     print(f'node={node_ok} origin={origin_ok} internet={internet_ok} driver_error={driver_error} action={action}', flush=True)
     if action == 'restart-node':
-        if not healthy('http://127.0.0.1:3000/'):
+        if not healthy('http://127.0.0.1:3000/') and not PAUSE.exists():
             subprocess.run(['/usr/bin/systemctl', 'restart', 'free-video.service'], check=True, timeout=45)
     elif action == 'restart-nginx':
-        if not healthy('https://' + DOMAIN + '/', origin=True):
+        if not healthy('https://' + DOMAIN + '/', origin=True) and not PAUSE.exists():
             subprocess.run(['/usr/sbin/nginx', '-t'], check=True, timeout=10)
-            subprocess.run(['/usr/bin/systemctl', 'restart', 'nginx.service'], check=True, timeout=45)
+            if not PAUSE.exists():
+                subprocess.run(['/usr/bin/systemctl', 'restart', 'nginx.service'], check=True, timeout=45)
     elif action == 'reboot':
         # Never reboot on public HTTP failure alone; recheck every prerequisite.
-        if (not PAUSE.exists() and not Path('/var/lib/free-video/.media-maintenance-lock').exists()
+        if (not PAUSE.exists() and not MEDIA_LOCK.exists()
                 and healthy('http://127.0.0.1:3000/') and healthy('https://' + DOMAIN + '/', origin=True)
                 and not ping('1.1.1.1') and not ping('8.8.8.8')
-                and not healthy('https://' + DOMAIN + '/') and recent_driver_error()):
+                and not healthy('https://' + DOMAIN + '/') and recent_driver_error()
+                and not PAUSE.exists() and not MEDIA_LOCK.exists()):
             subprocess.run(['/usr/bin/systemctl', 'reboot'], check=True, timeout=20)
 
 if __name__ == '__main__':

@@ -1,3 +1,4 @@
+import {setupPublication,publicationState,publicContact} from './lib/publication.mjs';
 import {homeDisplayNames} from './lib/home-display-names.mjs';
 import {manualProfiles} from './manual-models.mjs';
 import {partitionCards,rankCards} from './lib/card-target.mjs';
@@ -32,6 +33,9 @@ CREATE INDEX IF NOT EXISTS clicks_day ON clicks(day);
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
 CREATE INDEX IF NOT EXISTS attempts_expiry ON attempts(expires);
 `);
+setupPublication(db);
+const transientSecret=randomBytes(32);
+const contact=p=>publicContact(p,get('challenge-key')||transientSecret);
 for(const alias of PUBLIC_ALIASES) db.prepare('INSERT OR IGNORE INTO public_aliases(alias) VALUES(?)').run(alias);
 export function publicAlias(id){
  let row=db.prepare('SELECT alias FROM public_aliases WHERE profile_id=?').get(id);
@@ -47,10 +51,10 @@ export function publicAlias(id){
  return row.alias;
 }
 function profileWithTitle(p, title){
- return {_id:p._id,title,slug:p.slug,photo:p.photo,link:p.link,order:p.order,visible:p.visible,actionType:p.actionType,bio:{ur:PUBLIC_BIO}};
+ return {_id:p._id,title,slug:p.slug,...contact(p),order:p.order,visible:p.visible,actionType:p.actionType,bio:{ur:PUBLIC_BIO}};
 }
 export function publicProfile(p){
- if (p.manual) return {_id:p._id,title:p.title,link:p.link,photo:p.photo||'',actionType:p.actionType,visible:true,manual:true,order:p.order};
+ if (p.manual) return {_id:p._id,title:p.title,...contact(p),actionType:p.actionType,visible:p.visible!==false,manual:true,order:p.order};
  return profileWithTitle(p, publicAlias(p._id));
 }
 export function cardSelection(profiles,includeManual=true){
@@ -60,8 +64,14 @@ export function cardSelection(profiles,includeManual=true){
    catch(error){ console.error('Manual gallery unavailable',error.code||'manual-gallery'); manual=null; }
  }
  const pool=[...profiles,...(manual||[])];
- const {cards,excluded}=partitionCards(pool);
+ const {allowed}=publicationState(db);
+ const {cards,excluded}=partitionCards(pool.filter(allowed));
+ for(const p of pool)if(p.visible!==false&&!allowed(p))excluded[p._id]='Yayın onayı bekliyor';
  return {cards,excluded,manual};
+}
+export function publishedCard(id){
+ if(typeof id!=='string'||!id||id.length>160)return null;
+ return cardSelection(gallery().profiles).cards.find(p=>p._id===id)||null;
 }
 export function publicGallery({ home=false,includeManual=true }={}, {settings,profiles}=gallery()) {
  const now=Date.now();
@@ -87,7 +97,19 @@ export function directoryCards(){
 }
 export const get=(id)=>{const r=db.prepare('SELECT data FROM records WHERE id=?').get(id);return r?JSON.parse(r.data):null};
 export const put=(id,kind,value)=>{const result=db.prepare('INSERT INTO records(id,kind,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,kind,JSON.stringify(value));if(kind==='profile')publicAlias(id);return result};
-if(!get('settings')){const seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url)));put('settings','settings',seed.settings);for(const p of seed.profiles)put(p._id,'profile',p)}
+if(!get('settings')){
+ let seed;
+ try{seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url),'utf8'))}
+ catch(e){
+   if(e.code!=='ENOENT')throw e;
+   seed={settings:{title:'Free Video Chat',subtitle:'Free Video Chat',pageTitle:'Free Video Chat',backgroundColor:'#ffffff',textColor:'#111111',frameColor:'#eeeeee',useClick:true,adImage:'',adImageRatio:1,adLink:''},profiles:[]};
+ }
+ db.exec('BEGIN IMMEDIATE');
+ try{
+   if(!get('settings')){put('settings','settings',seed.settings);for(const p of seed.profiles)put(p._id,'profile',p)}
+   db.exec('COMMIT');
+ }finally{if(db.isTransaction)db.exec('ROLLBACK')}
+}
 // Update the legacy branding in existing installations and new seed imports.
 const siteSettings = get('settings');
 const legacyBrandFields = ['title', 'subtitle', 'pageTitle'].filter(field =>

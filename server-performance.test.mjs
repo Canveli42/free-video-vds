@@ -1,3 +1,4 @@
+import {setupPublication,permissionRows,reviewPublication} from './lib/publication.mjs';
 import {HOME_NAMES} from './lib/home-display-names.mjs';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {DatabaseSync} from 'node:sqlite';import {request} from 'node:http';import sharp from 'sharp';
@@ -29,8 +30,10 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  const insertProfile=seedDb.prepare('INSERT INTO records VALUES(?,?,?)');
  for(const [i,phone] of ['12025550101','12025550102'].entries()){
    const id='whatsapp-test-'+i;
-   insertProfile.run(id,'profile',JSON.stringify({_id:id,title:i===0?'NARİN':'mira',slug:id,anon:true,region:'karachi',photo:i===0?'/images/test-profile.webp':'/images/test-mira.webp',link:'https://wa.me/'+phone,order:i+1,visible:true,actionType:'whatsapp'}));
+   insertProfile.run(id,'profile',JSON.stringify({_id:id,title:i===0?'Narin':'Mira',slug:id,anon:true,region:'karachi',photo:i===0?'/images/test-profile.webp':'/images/test-mira.webp',link:'https://wa.me/'+phone,order:i+1,visible:true,actionType:'whatsapp'}));
  }
+ setupPublication(seedDb);
+ for(const p of permissionRows(seedDb))assert.equal(reviewPublication(seedDb,{...p,confirmed:true,approve:true},'test'),200);
  seedDb.close();
  const cookie='__Host-gate='+crypto.randomUUID();
  const child=spawn(process.execPath,['--import','./tests/performance-gate.mjs','server.mjs'],{
@@ -116,6 +119,8 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert(!('name' in publicHomeProfile));
  assert(!('label' in publicHomeProfile));
  assert(!('age' in publicHomeProfile));
+ assert(homeData.profiles.every(p=>!('link' in p)&&p.hasContact&&p.reportToken.length===64));
+ assert.equal((await post('/api/support',{profileId:publicHomeProfile._id,reason:'permission',reportToken:'wrong',message:''})).status,409);
  const homepage = await (await fetch(base+'/')).text();
  for (const card of homeData.profiles) {
    assert(homepage.includes('<h3 dir="auto">'+card.title+'</h3>'));
@@ -196,9 +201,23 @@ test('server serves pages, protects panel metrics and deduplicates identical upl
  assert(!(added.id in await panelNames()));
  const publish=await post('/api/casper/manage',{action:'save',id:added.id,title:'Test profil',photo:'/images/test-private.webp',link:'https://example.org/',order:1,visible:true,actionType:'click'},cookie);
  assert.equal(publish.status,200);
+ const manage=async data=>post('/api/casper/manage',data,cookie);
+ const getPermission=async id=>(await (await manage({action:'clickStats'})).json()).permissions.find(p=>p.id===id);
+ const draft=await getPermission(added.id);
+ assert.equal(draft.approved,false);
+ assert(!(added.id in await panelNames()));
+ const checkContact=async()=>fetch(base+'/api/profile-contact/'+added.id,{redirect:'manual'});
+ assert.equal((await checkContact()).status,404);
+ const grant={action:'publicationReview',id:added.id,version:draft.version,approve:true,confirmed:true};
+ assert.equal((await manage({...grant,confirmed:false})).status,400);
+ assert.equal((await manage(grant)).status,200);
+ assert.equal((await manage(grant)).status,409);
+ assert.equal((await checkContact()).status,302);
  assert(HOME_NAMES.includes((await panelNames())[added.id]));
  const hide=await post('/api/casper/manage',{action:'save',id:added.id,title:'Gizli profil',photo:'',link:'',order:1,visible:false,actionType:'click'},cookie);
  assert.equal(hide.status,200);
+ assert.equal((await checkContact()).status,404);
+ assert.equal((await getPermission(added.id)).approved,false);
  assert(!(added.id in await panelNames()));
  const hiddenPanel=await (await fetch(base+'/casper',{headers:{cookie}})).text();
  assert(hiddenPanel.includes('<small class="profile-tab-title">Gizli profil</small><small class="profile-tab-contact'));

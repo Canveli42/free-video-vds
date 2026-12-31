@@ -15,6 +15,18 @@ export function backupLogInfo(path){
   return {logAvailable:true,lastBackup:at===null?null:new Date(at).toISOString(),retentionDays:5};
  }catch{return {logAvailable:false,lastBackup:null,retentionDays:5}}
 }
+// Only the root-owned helper emits this summary, after verifying and committing
+// a snapshot. An older log entry cannot establish that all site assets exist.
+export function backupStatusInfo(path, log) {
+ try {
+  if(statSync(path).size>1024)throw Error();
+  const data=JSON.parse(readFileSync(path,'utf8'));
+  const at=n=>Number.isSafeInteger(n)&&n>0&&Number.isFinite(new Date(n).getTime())?new Date(n).toISOString():null;
+  return {logAvailable:true,lastBackup:at(data.site),lastDatabaseBackup:at(data.db),retentionDays:5,verified:!!at(data.site)};
+ } catch {
+  return {...backupLogInfo(log),verified:false,lastDatabaseBackup:null};
+ }
+}
 // Only return aggregate counts and file sizes. Never read log or message contents.
 function usageSnapshot(db,dataDir){
  const count=table=>{try{return db.prepare('SELECT COUNT(*) AS n FROM '+table).get().n}catch{return null}};
@@ -28,7 +40,7 @@ function usageSnapshot(db,dataDir){
  return {logBytes,logFiles,support:count('support_messages'),pending:count('source_notification_queue'),
    visitors:count('visitors'),entries:count('traffic_entries'),referrals:count('referral_daily')};
 }
-export function createOperations({dataDir,db,backupLog='/var/log/free-video-backup.log',now=()=>Date.now()}){
+export function createOperations({dataDir,db,backupLog='/var/log/free-video-backup.log',backupStatus='/var/lib/free-video-backup/status.json',now=()=>Date.now()}){
  let prev=cpuTicks(),cpu=null,report=null,usage=null,usageAt=0;
  const fileSize=path=>{try{return statSync(path).size}catch{return 0}};
  function sample(){
@@ -44,9 +56,11 @@ export function createOperations({dataDir,db,backupLog='/var/log/free-video-back
   if(!usage||at-usageAt>=5*MINUTE){usage=usageSnapshot(db,dataDir);usageAt=at}
   if(usage.logBytes>=1024**3)warnings.push('Yönlendirme günlükleri 1 GB düzeyine ulaştı. Saklama süresini kontrol et.');
   if(usage.pending>=1000)warnings.push('Gönderilmeyi bekleyen en az 1.000 bildirim var.');
-  const backup=backupLogInfo(backupLog);
+  const backup=backupStatusInfo(backupStatus,backupLog);
+  const delayed=stamp=>!stamp||Date.parse(stamp)>at+5*MINUTE||at-Date.parse(stamp)>30*60*MINUTE;
   if(!backup.logAvailable)warnings.push('Yerel yedekleme günlüğü okunamadı.');
-  else if(!backup.lastBackup||at-Date.parse(backup.lastBackup)>30*60*MINUTE)warnings.push('Son günlük yedekleme kaydı gecikmiş veya bulunamadı.');
+  if(!backup.verified||delayed(backup.lastBackup))warnings.push('Doğrulanmış tam site yedeği gecikmiş veya bulunamadı.');
+  if(delayed(backup.lastDatabaseBackup))warnings.push('Ayrı veritabanı yedeği gecikmiş veya bulunamadı.');
   report={at:new Date(at).toISOString(),status:critical.length?'critical':warnings.length?'warning':'ok',cpu,memory,disk,memoryTotal,diskFree,diskTotal,dbBytes:fileSize(join(dataDir,'site.sqlite'))+fileSize(join(dataDir,'site.sqlite-wal')),dbOk,backup,usage,warnings:[...new Set([...critical,...warnings])]};
   return report;
  }
